@@ -49,7 +49,7 @@ public final class MainActivity extends Activity {
     @Override protected void onStart(){
         super.onStart();
         IntentFilter f=new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
-        Intent sticky=Build.VERSION.SDK_INT>=33?registerReceiver(battery,f,Context.RECEIVER_NOT_EXPORTED):registerReceiver(battery,f);
+        Intent sticky=Build.VERSION.SDK_INT>=33?registerReceiver(battery,f,Context.RECEIVER_EXPORTED):registerReceiver(battery,f);
         receiverRegistered=true;
         if(sticky!=null)preview.setLevel(ChargeService.readPercent(sticky,0),false);
     }

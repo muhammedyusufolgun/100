@@ -56,8 +56,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.5-build-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" 100.apk --target "$GITHUB_SHA" --title "%100 — Android" --notes "Bağımsız izleme süreci, son uygulamalar listesinden kaldırıldığında çalışma, kilitli ekranda yalnızca çember animasyonu ve yüzdesi, çevrimdışı ses. Test imzalı APK."
+          TAG="v1.6-build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" 100.apk --target "$GITHUB_SHA" --title "%100 — Android" --notes "Bağımsız izleme süreci, korumalı Android sistem şarj olaylarının alımı, yalnızca kilitli ekranda çember ve yüzde, çevrimdışı ses. Test imzalı APK."
   device-smoke:
     needs: build
     runs-on: ubuntu-latest

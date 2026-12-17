@@ -35,10 +35,12 @@ public final class ChargeService extends Service {
         @Override public void onReceive(Context context,Intent intent){
             String action=intent.getAction();
             if(Intent.ACTION_POWER_CONNECTED.equals(action)){
+                android.util.Log.i(TAG,"System power connected");
                 handler.removeCallbacks(reconcile);
                 applyPower(true,true);
                 readMatchingSticky();
             }else if(Intent.ACTION_POWER_DISCONNECTED.equals(action)){
+                android.util.Log.i(TAG,"System power disconnected");
                 handler.removeCallbacks(reconcile);
                 applyPower(false,false);
                 readMatchingSticky();
@@ -48,6 +50,7 @@ public final class ChargeService extends Service {
                     handler.removeCallbacks(reconcile);
                     applyLevel(intent);
                 }else{
+                    android.util.Log.i(TAG,"Battery snapshot plug transition: "+connected);
                     // Power events are authoritative. Re-read one stable snapshot
                     // after a short delay only if a manufacturer missed the edge.
                     handler.removeCallbacks(reconcile);
@@ -93,11 +96,16 @@ public final class ChargeService extends Service {
             f.addAction(Intent.ACTION_SCREEN_OFF);
             f.addAction(Intent.ACTION_USER_PRESENT);
             Intent sticky;
-            if(Build.VERSION.SDK_INT>=33)sticky=registerReceiver(receiver,f,Context.RECEIVER_NOT_EXPORTED);
+            // Every action in this filter is a platform protected broadcast.
+            // RECEIVER_EXPORTED is required to receive all system senders on
+            // Android 13+ (including privileged/OEM system processes).
+            // Third-party apps cannot send these protected actions.
+            if(Build.VERSION.SDK_INT>=33)sticky=registerReceiver(receiver,f,Context.RECEIVER_EXPORTED);
             else sticky=registerReceiver(receiver,f);
             registered=true;
             android.util.Log.i(TAG,"Monitor registered in independent process");
             if(sticky!=null){
+                android.util.Log.i(TAG,"Initial battery plugged="+isPlugged(sticky)+" level="+readPercent(sticky,0));
                 applyPower(isPlugged(sticky),false);
                 applyLevel(sticky);
             }
