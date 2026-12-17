@@ -24,7 +24,7 @@ public final class ChargeService extends Service {
     private PowerManager power;
     private ChargeView overlay;
     private MediaPlayer speech;
-    private boolean registered, plugged, fullAnnounced, dismissed;
+    private boolean registered, plugged, fullAnnounced, dismissed, batteryInitialized;
     private int percent=0;
     private final BroadcastReceiver receiver=new BroadcastReceiver(){
         @Override public void onReceive(Context context,Intent intent){
@@ -114,6 +114,8 @@ public final class ChargeService extends Service {
         applyPower(b.getIntExtra(BatteryManager.EXTRA_PLUGGED,0)!=0,readPercent(b,percent));
     }
     private void applyPower(boolean connected,int newPercent){
+        boolean needsRefresh=!batteryInitialized || percent!=newPercent || plugged!=connected;
+        batteryInitialized=true;
         percent=newPercent;
         boolean changed=plugged!=connected;
         if(changed){
@@ -129,7 +131,9 @@ public final class ChargeService extends Service {
             changed=true;
         }
         if(changed) persistSession();
-        refreshOverlay();
+        // Some system battery broadcasts reflect temperature or voltage changes;
+        // they must not redraw or query window permissions if % and plug are unchanged.
+        if(needsRefresh) refreshOverlay();
     }
     private void persistSession(){
         prefs.edit().putBoolean("plugged",plugged).putBoolean("full_announced",fullAnnounced)
@@ -185,6 +189,8 @@ public final class ChargeService extends Service {
             MediaPlayer player=MediaPlayer.create(this,id,attributes,0);
             if(player==null){playNext();return;}
             speech=player;
+            // Use the full media-stream level, but never change the user's phone volume.
+            player.setVolume(1f,1f);
             player.setOnCompletionListener(this::finishPlayer);
             player.setOnErrorListener((mp,what,extra)->{finishPlayer(mp);return true;});
             player.start();
