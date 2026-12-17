@@ -1,3 +1,24 @@
-# 100
+# %100 – Android pil şarj göstergesi
 
-Android için çevrimdışı pil şarj göstergesi.
+- Şarj bağlantısında bir kez **Bismillah**, pil ilk kez %100 olduğunda bir kez **Elhamdülillah. Şarj yüzde yüz.** der. Yeni bağlantı yeni oturumdur.
+- Kilit açık ve ekran aktif olduğunda siyah zemin, merkezde parlak yüzde çemberi ve tam 100 üç boyutlu kutu. Gerçek pil seviyesine göre alttan yukarı doğru yeşillenir. Her satır aynı yüksekliktedir; çemberi kesmez.
+- Şarj sökülünce, ekran kapatılınca veya kilitlenince geçici pencere kapanır. Duvar kâğıdı asla değiştirilmez. Göstergeye dokunmak onu bir sonraki kablo bağlantısına kadar gizler.
+- Sunucu, reklam, analiz, konum, hesabı veya internet izni yoktur. Türkçe sesler derleme sırasında eSpeak NG ile WAV olarak üretilir ve APK'ya gömülür.
+- Geri planda Android'in pil ve ekran olaylarını dinler. Sürekli sorgulama, sonsuz animasyon veya uyanık tutma kilidi yoktur.
+- Android 8.0 ve üstü; compile/target API 35. Android 14+ özel amaçlı foreground service kullanır. Android'in servis bildirimi sistem gereği gösterilebilir.
+- İlk açılışta **İzlemeyi etkinleştir** düğmesine basın, diğer uygulamaların üzerinde gösterme iznini verin ve uygulamaya dönün. Bildirim izni, durdurma kontrolünü görünür kılar. Android veya üretici uygulamayı zorla durdurursa izleme için yeniden açmak gerekebilir. Medya ses düzeyi duyulabilir olmalıdır.
+- Kilit ekranına çizim yapılmaz. Sistem çubukları ve kilit koruması Android'in denetiminde kalır.
+
+## Derleme
+
+GitHub Actions, Java 17, Gradle 8.11.1, Android SDK 35 ve eSpeak NG kullanır. Derlemeden önce geometri testleri çalışır ve APK'nın imzası ile INTERNET izninin bulunmadığı doğrulanır. Başarılı derlemelerde APK Releases altında ve Actions artifact olarak yayınlanır.
+
+Yerel Linux derlemesi:
+
+```sh
+sudo apt-get install espeak-ng
+bash tools/generate-audio.sh
+gradle :app:assembleDebug
+```
+
+APK konumu: `app/build/outputs/apk/debug/app-debug.apk`. CI çıktısı `100.apk`. İlk sürüm test amaçlı debug imzasıyla oluşturulur; farklı bilgisayarda üretilen debug imzası farklı olabileceğinden sonraki imza geçişinde yeniden kurulum gerekebilir.
