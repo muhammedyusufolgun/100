@@ -12,6 +12,8 @@ import java.util.ArrayDeque;
 /** Event-driven cable monitor. No network, polling, persistent wake locks or unlocking. */
 public final class ChargeService extends Service {
     static final String PREFS="charge_settings", ENABLED="enabled";
+    static final String ACTION_ENABLE="com.olgun.yuz.ENABLE_MONITOR";
+    private static final String TAG="ChargeMonitor";
     private static final String CHANNEL="charge_monitor";
     private static final int NOTICE=100;
     private static ChargeService active;
@@ -25,6 +27,7 @@ public final class ChargeService extends Service {
     private ChargeSession session;
     private ChargeDisplayActivity display;
     private MediaPlayer speech;
+    private PowerManager.WakeLock displayWake;
     private boolean registered, displayRequested;
     private long token=SystemClock.elapsedRealtimeNanos();
 
@@ -69,12 +72,14 @@ public final class ChargeService extends Service {
     @Override public void onCreate(){
         super.onCreate();
         active=this;
-        prefs=getSharedPreferences(PREFS,MODE_PRIVATE);
+        prefs=MonitorStore.open(this);
         keyguard=getSystemService(KeyguardManager.class);
         power=getSystemService(PowerManager.class);
         session=new ChargeSession(prefs.getBoolean("plugged",false),prefs.getBoolean("full_announced",false));
     }
     @Override public int onStartCommand(Intent intent,int flags,int startId){
+        if(intent!=null&&ACTION_ENABLE.equals(intent.getAction())&&!prefs.getBoolean(ENABLED,false))
+            prefs.edit().putBoolean(ENABLED,true).commit();
         if(!prefs.getBoolean(ENABLED,false)){stopSelf();return START_NOT_STICKY;}
         Notification notice=buildNotice();
         if(Build.VERSION.SDK_INT>=34)startForeground(NOTICE,notice,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
@@ -91,6 +96,7 @@ public final class ChargeService extends Service {
             if(Build.VERSION.SDK_INT>=33)sticky=registerReceiver(receiver,f,Context.RECEIVER_NOT_EXPORTED);
             else sticky=registerReceiver(receiver,f);
             registered=true;
+            android.util.Log.i(TAG,"Monitor registered in independent process");
             if(sticky!=null){
                 applyPower(isPlugged(sticky),false);
                 applyLevel(sticky);
@@ -101,6 +107,12 @@ public final class ChargeService extends Service {
             else session.unlocked();
         }
         return START_STICKY;
+    }
+    @Override public void onTaskRemoved(Intent rootIntent){
+        // An Activity task removal is NOT a monitor stop. Android may restart
+        // the sticky service if its independent process is reclaimed.
+        android.util.Log.i(TAG,"Task removed; monitor remains active");
+        super.onTaskRemoved(rootIntent);
     }
     private Notification buildNotice(){
         NotificationManager manager=getSystemService(NotificationManager.class);
@@ -114,7 +126,7 @@ public final class ChargeService extends Service {
                 .setSmallIcon(R.drawable.ic_status).setContentTitle("%100")
                 .setContentText("Otomatik şarj bildirimi").setContentIntent(open)
                 .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
-                .setVisibility(Notification.VISIBILITY_PRIVATE).build();
+                .setVisibility(Notification.VISIBILITY_SECRET).setCategory(Notification.CATEGORY_SERVICE).build();
     }
     static int readPercent(Intent b,int fallback){
         int level=b.getIntExtra(BatteryManager.EXTRA_LEVEL,-1),scale=b.getIntExtra(BatteryManager.EXTRA_SCALE,-1);
@@ -153,6 +165,7 @@ public final class ChargeService extends Service {
     /** Bounded one-shot follow-ups only after a power or screen event. No polling. */
     private void checkLock(boolean wake,int attempt){
         if(!session.plugged()||!Settings.canDrawOverlays(this))return;
+        if(wake&&attempt==0)holdDisplayWake();
         if(locked()){
             session.lockedVisible();
             requestDisplay(wake,true);
@@ -169,7 +182,24 @@ public final class ChargeService extends Service {
                 if(token==currentToken)checkLock(wake,attempt+1);
             };
             handler.postDelayed(lockCheck,delay);
-        }else if(power.isInteractive())session.unlocked();
+        }else{
+            releaseDisplayWake();
+            if(power.isInteractive())session.unlocked();
+        }
+    }
+    private void holdDisplayWake(){
+        try{
+            if(displayWake==null){
+                displayWake=power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"100:charge-transition");
+                displayWake.setReferenceCounted(false);
+            }
+            displayWake.acquire(4000L);
+        }catch(RuntimeException ignored){}
+    }
+    private void releaseDisplayWake(){
+        if(displayWake!=null&&displayWake.isHeld()){
+            try{displayWake.release();}catch(RuntimeException ignored){}
+        }
     }
     private void applyLevel(Intent b){
         boolean connected=isPlugged(b);
@@ -193,7 +223,10 @@ public final class ChargeService extends Service {
         return session.mayDisplay(locked())&&Settings.canDrawOverlays(this);
     }
     private void requestDisplay(boolean wake,boolean allowRetry){
-        if(!displayAllowed()||(!wake&&!power.isInteractive())||display!=null||displayRequested)return;
+        if(!displayAllowed()||(!wake&&!power.isInteractive())||display!=null||displayRequested){
+            if(!displayRequested)releaseDisplayWake();
+            return;
+        }
         displayRequested=true;
         final long requestedToken=token;
         Intent i=new Intent(this,ChargeDisplayActivity.class)
@@ -210,6 +243,7 @@ public final class ChargeService extends Service {
                 if(token==requestedToken&&display==null&&displayRequested){
                     displayRequested=false;
                     if(displayAllowed())requestDisplay(wake,false);
+                    else releaseDisplayWake();
                 }
             };
             handler.postDelayed(displayRetry,650);
@@ -217,7 +251,7 @@ public final class ChargeService extends Service {
             // A refused start must not leave future screen events permanently blocked.
             displayRetry=()->{
                 displayRetry=null;
-                if(token==requestedToken&&display==null)displayRequested=false;
+                if(token==requestedToken&&display==null){displayRequested=false;releaseDisplayWake();}
             };
             handler.postDelayed(displayRetry,950);
         }
@@ -225,6 +259,7 @@ public final class ChargeService extends Service {
     private void closeDisplay(){
         if(lockCheck!=null){handler.removeCallbacks(lockCheck);lockCheck=null;}
         if(displayRetry!=null){handler.removeCallbacks(displayRetry);displayRetry=null;}
+        releaseDisplayWake();
         token++; // Invalidate delayed Activity launches even within the same cable session.
         displayRequested=false;
         ChargeDisplayActivity old=display;display=null;
@@ -243,6 +278,8 @@ public final class ChargeService extends Service {
         if(s==null||s.token!=t||!s.displayAllowed())return false;
         ChargeDisplayActivity old=s.display;
         s.display=a;s.displayRequested=true;
+        s.releaseDisplayWake();
+        android.util.Log.i(TAG,"Locked charge display attached");
         s.session.lockedVisible();
         if(s.displayRetry!=null){s.handler.removeCallbacks(s.displayRetry);s.displayRetry=null;}
         if(old!=null&&old!=a)old.closeDisplay();
@@ -264,6 +301,7 @@ public final class ChargeService extends Service {
     }
     private void enqueue(int id){
         speechQueue.add(id);
+        android.util.Log.i(TAG,id==R.raw.bismillah?"Queued Bismillah":"Queued full-charge speech");
         playNext();
     }
     private void playNext(){
@@ -275,9 +313,11 @@ public final class ChargeService extends Service {
             MediaPlayer player=MediaPlayer.create(this,id,attrs,0);
             if(player==null){playNext();return;}
             speech=player;player.setVolume(1f,1f);
+            player.setWakeMode(this,PowerManager.PARTIAL_WAKE_LOCK);
             player.setOnCompletionListener(this::finishPlayer);
             player.setOnErrorListener((mp,what,extra)->{finishPlayer(mp);return true;});
             player.start();
+            android.util.Log.i(TAG,id==R.raw.bismillah?"Playing Bismillah":"Playing full-charge speech");
         }catch(RuntimeException e){
             if(speech!=null){speech.release();speech=null;}
             playNext();
@@ -288,6 +328,7 @@ public final class ChargeService extends Service {
         speech=null;player.release();playNext();
     }
     @Override public void onDestroy(){
+        android.util.Log.i(TAG,"Monitor destroyed");
         handler.removeCallbacksAndMessages(null);closeDisplay();speechQueue.clear();
         if(speech!=null){speech.release();speech=null;}
         if(registered){unregisterReceiver(receiver);registered=false;}

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
@@ -19,20 +21,25 @@
         </activity>
         <activity android:name=".ChargeDisplayActivity" android:exported="false"
             android:taskAffinity="com.olgun.yuz.charge_display"
+            android:process=":monitor"
+            android:directBootAware="true"
             android:launchMode="standard"
             android:excludeFromRecents="true"
-            android:noHistory="true"
             android:enableOnBackInvokedCallback="false"
             android:showWhenLocked="true"
             android:turnScreenOn="false"
             android:theme="@style/ChargeScreenTheme"/>
         <service android:name=".ChargeService" android:exported="false"
+            android:process=":monitor" android:directBootAware="true"
+            android:stopWithTask="false"
             android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Automatic offline battery connection monitoring, one-time spoken notifications and a charging display that preserves the keyguard"/>
         </service>
-        <receiver android:name=".BootReceiver" android:exported="false">
+        <receiver android:name=".BootReceiver" android:exported="false"
+            android:process=":monitor" android:directBootAware="true">
             <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED"/>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
             </intent-filter>

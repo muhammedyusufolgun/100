@@ -1,6 +1,8 @@
 package com.olgun.yuz;
 
 import android.content.Context;
+import android.animation.ValueAnimator;
+import android.view.animation.DecelerateInterpolator;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -15,6 +17,8 @@ public final class ChargeView extends View {
     private final RectF circle=new RectF();
     private float cx,cy,radius,baseline;
     private int level;
+    private float drawnLevel;
+    private ValueAnimator sweep;
     private String percentage="%0";
     private boolean initialized;
 
@@ -29,15 +33,38 @@ public final class ChargeView extends View {
         text.setColor(0xff64f78b);
     }
 
-    // No frame timer or continuous animation; only a changed reported % invalidates the view.
+    // One brief sweep; no looping timer.
     public void setLevel(int next,boolean animate){
         next=Math.max(0,Math.min(100,next));
         if(initialized&&next==level)return;
+        boolean first=!initialized;
         initialized=true;
         level=next;
         percentage="%"+level;
         setContentDescription("Şarj yüzde "+level);
-        invalidate();
+        if(animate&&isAttachedToWindow()&&getWindowVisibility()==VISIBLE)
+            animateSweep(first?0f:drawnLevel);
+        else{stopSweep();invalidate();}
+    }
+    private void animateSweep(float from){
+        if(sweep!=null)sweep.cancel();
+        sweep=ValueAnimator.ofFloat(from,(float)level);
+        sweep.setDuration(420);
+        sweep.setInterpolator(new DecelerateInterpolator());
+        sweep.addUpdateListener(a->{drawnLevel=(Float)a.getAnimatedValue();invalidate();});
+        sweep.start();
+    }
+    public void animateAppearance(){
+        if(initialized&&getWindowVisibility()==VISIBLE&&isAttachedToWindow())animateSweep(0f);
+    }
+    private void stopSweep(){
+        if(sweep!=null){sweep.cancel();sweep=null;}
+        drawnLevel=level;
+    }
+    @Override protected void onDetachedFromWindow(){stopSweep();super.onDetachedFromWindow();}
+    @Override protected void onWindowVisibilityChanged(int visibility){
+        super.onWindowVisibilityChanged(visibility);
+        if(visibility!=VISIBLE)stopSweep();
     }
     @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){
         RingGeometry geo=RingGeometry.create(w,h);
@@ -58,8 +85,8 @@ public final class ChargeView extends View {
         ring.setColor(0xff103b20);
         c.drawCircle(cx,cy,radius,ring);
         ring.setColor(0xff64f78b);
-        if(level==100)c.drawCircle(cx,cy,radius,ring);
-        else if(level>0)c.drawArc(circle,-90f,level*3.6f,false,ring);
+        if(drawnLevel>=100f)c.drawCircle(cx,cy,radius,ring);
+        else if(drawnLevel>0f)c.drawArc(circle,-90f,drawnLevel*3.6f,false,ring);
         c.drawText(percentage,cx,baseline,text);
     }
 }

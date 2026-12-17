@@ -12,7 +12,7 @@ import android.view.WindowManager;
 public final class ChargeDisplayActivity extends Activity {
     static final String SESSION="charge_session", WAKE="charge_wake";
     private ChargeView view;
-    private boolean closing;
+    private boolean closing, appearanceAnimated;
     private long token;
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
@@ -30,7 +30,16 @@ public final class ChargeDisplayActivity extends Activity {
         // Full-screen black; system navigation can be revealed by a swipe.
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
                 WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        applyImmersive();
+        view=new ChargeView(this);
+        view.setOnClickListener(v->dismissForSession());
+        setContentView(view);
+        if(!ChargeService.attachDisplay(this,token)){closeDisplay();return;}
+        sync();
+    }
+    private void applyImmersive(){
         if(Build.VERSION.SDK_INT>=30){
+            getWindow().setDecorFitsSystemWindows(false);
             WindowInsetsController controller=getWindow().getInsetsController();
             if(controller!=null){
                 controller.hide(WindowInsets.Type.systemBars());
@@ -40,11 +49,6 @@ public final class ChargeDisplayActivity extends Activity {
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|
                     View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         }
-        view=new ChargeView(this);
-        view.setOnClickListener(v->dismissForSession());
-        setContentView(view);
-        if(!ChargeService.attachDisplay(this,token)){closeDisplay();return;}
-        sync();
     }
     @Override protected void onResume(){
         super.onResume();
@@ -58,13 +62,18 @@ public final class ChargeDisplayActivity extends Activity {
     @Override public void onWindowFocusChanged(boolean hasFocus){
         super.onWindowFocusChanged(hasFocus);
         // Biometric unlock can change keyguard while this Activity stays resumed.
-        if(hasFocus&&!closing)sync();
+        if(hasFocus&&!closing){
+            applyImmersive();sync();
+            if(!closing&&view!=null&&!appearanceAnimated){
+                appearanceAnimated=true;view.animateAppearance();
+            }
+        }
     }
     private void sync(){
         if(!ChargeService.syncDisplay(this,token))closeDisplay();
     }
     void showPercent(int percent){
-        if(!closing&&view!=null)view.setLevel(percent,false);
+        if(!closing&&view!=null)view.setLevel(percent,true);
     }
     void closeDisplay(){
         if(closing)return;

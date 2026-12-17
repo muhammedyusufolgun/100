@@ -1,13 +1,14 @@
-# %100 – Android pil şarj göstergesi (v1.4)
+# %100 – Android pil şarj göstergesi (v1.5)
 
-- İlk açılışta üstte gösterme izni Android ayarlarından bir kez istenir. Sesli bildirim servisi otomatik başlar; açma/kapatma düğmesi yoktur. İzin verilmezse uygulama içindeki izin metniyle tekrar istenebilir. Kablo olayları izin ekranını açmaz.
+- Kurulumdan sonra uygulamayı bir kez açın; üstte gösterme ve arka planda çalışma iznini onaylayın. Android yeni kurulan uygulamanın ilk açılıştan önce kendi kendine çalışmasına izin vermez. Daha sonra ana pencereyi son kullanılan uygulamalardan yukarı kaydırabilirsiniz, hizmet ayrı Android sürecinde çalışmaya devam eder. Kablo olaylarında izin ekranı açılmaz.
+- İzleme servisi ayrı `:monitor` sürecindedir, `stopWithTask=false` ve `START_STICKY` kullanır. Kilit ekranı etkinliği aynı monitor sürecinde ve ayrı, son kullanılanlardan gizli görevde çalışır. Etkinleştirme bilgisi cihaz korumalı yerel depoda saklanır; yeniden başlatma ve güncelleme sonrası geri yüklenir.
 - Her yeni şarj bağlantısında **Bismillah**, pil ilk kez %100 olduğunda **Elhamdülillah. Şarj yüzde yüz.** der. Kablo çıkarılıp tekrar takılınca yeni oturum başlar. Doğrudan bağlantı/çıkarma olayları ve gerçek pil seviyesi birlikte kullanılır; çift bildirim ve eski pil verileri oturumu çoğaltmaz.
 - Telefon zaten kilitliyse, her yeni kablo bağlantısı kilidi çözmeden siyah göstergeyi açar; gerekirse kilitli ekranı bir kez aydınlatmayı ister. Telefon kilidi çözülmüşse yalnızca ses duyulur, ana uygulama açılmaz. Telefon şarjdayken sonradan kilitlenirse gösterge aynı şekilde açılır; sonraki gerçek kilit döngülerinde yeniden gösterilir.
-- Gösterge sadece siyah zemin, tam merkezde tek yeşil çember ve canlı şarj yüzdesidir. Küpler, kareler, desen ve diğer çizimler kaldırılmıştır.
+- Gösterge sadece siyah zemin, tam merkezde tek yeşil çember ve canlı şarj yüzdesidir. Küpler, kareler, başlık ve diğer yazılar yoktur. Açılışta ve yüzde değiştiğinde yalnızca 420 ms süren tek çember animasyonu kullanılır.
 - Şarj söküldüğünde, kilit açıldığında, ekran kapandığında veya göstergeye dokunulduğunda gösterge kapanır. Doğal ekran zaman aşımından sonra ekran tekrar zorla uyandırılmaz; bir sonraki kilitli ekran açılışında gösterge gelebilir. Yeni kablo bağlantısı veya kullanıcı tarafından yapılan yeni kilit döngüsü yeni gösterge oturumudur. Mevcut duvar kâğıdı ve kilit değiştirilmez. Ekran sürekli açık tutulmaz.
 - Sunucu, reklam, analiz, konum, hesap veya internet izni yoktur. Türkçe konuşma derleme sırasında Piper sinir ağı ve CC0 veri kümesine dayanan [Fahrettin ses modeli](https://huggingface.co/rhasspy/piper-voices/tree/main/tr/tr_TR/fahrettin/medium) ile üretilir, güçlendirilir ve WAV olarak APK'ya gömülür. Önceki ses modeli değiştirilmiştir. Bismillah için metin ayrıştırması olmadan doğrudan Türkçe IPA fonem kimlikleri sinir ağına gönderilir; son fonem H'dir ve ardından sesli harf yoktur. Telefonun medya ses ayarı değiştirilmez.
-- Android'in pil, kablo ve kilit olaylarını dinler; sürekli sorgulama, sonsuz animasyon veya uyanık tutma kilidi yoktur. Pil yüzdesi değişmiyorsa yeniden çizilmez.
-- Android 8.0 ve üstü; compile/target API 35. Android 14+ özel amaçlı foreground service kullanır. Android arka plan izleme servisini sistem arayüzünde gösterebilir. Zorla durdurma veya üretici pil kısıtlaması izlemeyi kesebilir; yeniden açmak gerekebilir.
+- Android'in pil, kablo ve kilit olaylarını dinler; sürekli sorgulama, sonsuz animasyon veya sürekli uyanık tutma yoktur. Kısa geçiş için en fazla 4 saniye ve ses oynatıldığı süre boyunca CPU uyanık tutulabilir. Pil yüzdesi değişmiyorsa yeniden çizilmez.
+- Android 8.0 ve üstü; compile/target API 35. Android 14+ özel amaçlı foreground service kullanır. Android arka plan izleme servisini sistem arayüzünde gösterebilir. Zorla durdurma veya üreticinin tüm uygulama süreçlerini sonlandırması izlemeyi kesebilir; yeniden açmak gerekebilir. Samsung cihazda gerekirse Ayarlar > Uygulamalar > %100 > Pil > Kısıtlanmamış ve Pil > Arka plan kullanım sınırları > Asla uykuya alınmayacak uygulamalar listesine ekleyin.
 - Üretici/Android sürümü arka plandan kilit ekranı etkinliği açılmasını veya ekranın aydınlatılmasını kısıtlayabilir. Bu durumda ses bildirimi çalışır; cihaz kilit koruması aşılmaz.
 
 ## Derleme
@@ -22,5 +23,7 @@ python3 -m pip install piper-tts==1.3.0
 bash tools/generate-audio.sh
 bash tools/build-apk.sh
 ```
+
+Gerçek cihazda/emülatörde çalışma döngüsü testleri için yalnızca ayrılmış test emülatöründe `bash tools/device-smoke-test.sh` çalıştırılabilir. Betik şarj durumunu simüle eder ve test PINi belirler; kişisel telefonda çalıştırmayın.
 
 APK konumu: `100.apk`. Android Studio/Gradle ile alternatif derleme: `gradle :app:assembleDebug`. Test imzaları farklı derlemelerde değişebilir; eski APK üzerine yüklenemezse kaldırıp tekrar yüklemek gerekir.
