@@ -15,13 +15,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11.1'
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
-      - name: Prepare Android SDK and offline Turkish speech
+      - name: Generate offline Turkish speech
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y espeak-ng
@@ -31,15 +28,17 @@ jobs:
           mkdir -p /tmp/charge-test
           javac -d /tmp/charge-test app/src/main/java/com/olgun/yuz/TileGeometry.java tests/TileGeometryTest.java
           java -cp /tmp/charge-test com.olgun.yuz.TileGeometryTest
-      - name: Build APK
-        run: gradle --no-daemon :app:assembleDebug :app:lintDebug
-      - name: Verify and name APK
+      - name: Build APK with Android SDK tools
+        run: bash tools/build-apk.sh
+      - name: Verify APK signature and permissions
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk 100.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose 100.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging 100.apk | head -30
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions 100.apk | tee permissions.txt
           if grep -q 'android.permission.INTERNET' permissions.txt; then exit 1; fi
-          unzip -l 100.apk | grep -E 'res/raw/.*(wav|bismillah|full_charge)' || true
+          unzip -l 100.apk | grep 'res/raw/bismillah.wav'
+          unzip -l 100.apk | grep 'res/raw/full_charge.wav'
+          sha256sum 100.apk
       - uses: actions/upload-artifact@v4
         with:
           name: 100-APK

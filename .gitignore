@@ -5,3 +5,4 @@ local.properties
 *.keystore
 .idea/
 app/src/main/res/raw/*.wav
+100.apk

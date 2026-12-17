@@ -7,7 +7,18 @@ import java.util.Collections;
 /** Independent, density-agnostic layout: exactly one rectangle per percentage point. */
 public final class TileGeometry {
     public static final int COUNT = 100;
-    public record Cell(float left, float top, float right, float bottom, int row) {}
+    public static final class Cell {
+        private final float left,top,right,bottom;
+        private final int row;
+        Cell(float left,float top,float right,float bottom,int row) {
+            this.left=left;this.top=top;this.right=right;this.bottom=bottom;this.row=row;
+        }
+        public float left(){return left;}
+        public float top(){return top;}
+        public float right(){return right;}
+        public float bottom(){return bottom;}
+        public int row(){return row;}
+    }
     private static final class Strip {
         final float left, top, right, bottom;
         final int row;
@@ -17,7 +28,19 @@ public final class TileGeometry {
         }
         float width() { return right-left; }
     }
-    public record Layout(List<Cell> cells, float cx, float cy, float radius, int rows) {}
+    public static final class Layout {
+        private final List<Cell> cells;
+        private final float cx,cy,radius;
+        private final int rows;
+        Layout(List<Cell> cells,float cx,float cy,float radius,int rows) {
+            this.cells=cells;this.cx=cx;this.cy=cy;this.radius=radius;this.rows=rows;
+        }
+        public List<Cell> cells(){return cells;}
+        public float cx(){return cx;}
+        public float cy(){return cy;}
+        public float radius(){return radius;}
+        public int rows(){return rows;}
+    }
     public static Layout create(float w, float h) {
         if (w <= 0 || h <= 0) return new Layout(Collections.emptyList(), w/2, h/2, 0, 0);
         float shortSide=Math.min(w,h), cx=w/2, cy=h/2;

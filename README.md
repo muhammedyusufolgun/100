@@ -11,14 +11,14 @@
 
 ## Derleme
 
-GitHub Actions, Java 17, Gradle 8.11.1, Android SDK 35 ve eSpeak NG kullanır. Derlemeden önce geometri testleri çalışır ve APK'nın imzası ile INTERNET izninin bulunmadığı doğrulanır. Başarılı derlemelerde APK Releases altında ve Actions artifact olarak yayınlanır.
+GitHub Actions, Java 17, Android SDK 35 araçları (AAPT2, D8, zipalign, apksigner) ve eSpeak NG kullanır. Gradle/Maven bağımlılığı olmadan doğrudan APK oluşturur. Android Studio için ayrıca Gradle projesi sağlanır. Derlemeden önce geometri testleri çalışır ve APK'nın imzası ile INTERNET izninin bulunmadığı doğrulanır. Başarılı derlemelerde APK Releases altında ve Actions artifact olarak yayınlanır.
 
 Yerel Linux derlemesi:
 
 ```sh
 sudo apt-get install espeak-ng
 bash tools/generate-audio.sh
-gradle :app:assembleDebug
+bash tools/build-apk.sh     # ANDROID_HOME kurulmuş olmalıdır.
 ```
 
-APK konumu: `app/build/outputs/apk/debug/app-debug.apk`. CI çıktısı `100.apk`. İlk sürüm test amaçlı debug imzasıyla oluşturulur; farklı bilgisayarda üretilen debug imzası farklı olabileceğinden sonraki imza geçişinde yeniden kurulum gerekebilir.
+APK konumu ve CI çıktısı: `100.apk`. Android Studio/Gradle ile alternatif derleme: `gradle :app:assembleDebug`. İlk sürüm test amaçlı debug imzasıyla oluşturulur; farklı bilgisayarda üretilen debug imzası farklı olabileceğinden sonraki imza geçişinde yeniden kurulum gerekebilir.
