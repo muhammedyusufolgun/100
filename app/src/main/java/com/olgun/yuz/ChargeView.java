@@ -90,7 +90,7 @@ public final class ChargeView extends View {
         }
         float x=layout.cx(),y=layout.cy();
         // Create shaders only when the size changes, not on each animation frame.
-        outerGlow=new RadialGradient(x,y,r*1.085f,
+        outerGlow=new RadialGradient(x,y,r*1.06f,
                 new int[]{0xff020704,0xff092316,0xff07331b,Color.BLACK},
                 new float[]{0,.76f,.92f,1},Shader.TileMode.CLAMP);
         outerRing=vertical(y-r,y+r,0xffc1ffd0,0xff126434);
@@ -131,7 +131,7 @@ public final class ChargeView extends View {
             c.drawPath(partial,outline);
         }
         float x=layout.cx(),y=layout.cy(),r=layout.radius();
-        circle(c,x,y,r*1.085f,outerGlow);
+        circle(c,x,y,r*1.06f,outerGlow);
         circle(c,x,y,r,outerRing);
         circle(c,x,y,r*.948f,innerRim);
         circle(c,x,y,r*.888f,centerShade);

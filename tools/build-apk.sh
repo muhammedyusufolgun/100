@@ -15,7 +15,7 @@ sed 's/<manifest xmlns:android=/<manifest package="com.olgun.yuz" xmlns:android=
 "$BT/aapt2" compile --dir app/src/main/res -o "$BUILD/resources.zip"
 "$BT/aapt2" link -I "$ANDROID_JAR" --manifest "$BUILD/AndroidManifest.xml" \
   --java "$BUILD/gen" --min-sdk-version 26 --target-sdk-version 35 \
-  --version-code 2 --version-name 1.1 -o "$BUILD/resources.apk" "$BUILD/resources.zip"
+  --version-code 3 --version-name 1.2 -o "$BUILD/resources.apk" "$BUILD/resources.zip"
 find app/src/main/java "$BUILD/gen" -name '*.java' > "$BUILD/sources.txt"
 javac --release 8 -encoding UTF-8 -classpath "$ANDROID_JAR" -d "$BUILD/classes" @"$BUILD/sources.txt"
 jar cf "$BUILD/classes.jar" -C "$BUILD/classes" .

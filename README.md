@@ -1,17 +1,18 @@
-# %100 – Android pil şarj göstergesi
+# %100 – Android pil şarj göstergesi (v1.2)
 
-- Şarj bağlantısında bir kez **Bismillah**, pil ilk kez %100 olduğunda bir kez **Elhamdülillah. Şarj yüzde yüz.** der. Yeni bağlantı yeni oturumdur.
-- Kilit açık ve ekran aktif olduğunda siyah zemin, merkezde parlak yüzde çemberi ve tam 100 siyah içli kutu. Gerçek pil seviyesine göre alttan yukarı doğru yalnızca ince yeşil çerçeveleri çizilir; içleri hiçbir zaman yeşille doldurulmaz. Her satır aynı yüksekliktedir; çemberi kesmez.
-- Şarj sökülünce, ekran kapatılınca veya kilitlenince geçici pencere kapanır. Duvar kâğıdı asla değiştirilmez. Göstergeye dokunmak onu bir sonraki kablo bağlantısına kadar gizler.
-- Sunucu, reklam, analiz, konum, hesabı veya internet izni yoktur. Türkçe sesler derleme sırasında Piper sinir ağı ve MIT lisanslı [İlkiz Türkçe kadın ses modeli](https://huggingface.co/ilkeraktuna/piper-tts-tr-ilkiz-medium) ile üretilir, ses seviyesi kompresör ve limiter ile güçlendirilir, WAV olarak APK'ya gömülür. Telefonda model, motor, ağ isteği veya ses sentezi yoktur. Telefonun medya ses ayarına müdahale edilmez.
-- Geri planda Android'in pil ve ekran olaylarını dinler. Sürekli sorgulama, sonsuz animasyon veya uyanık tutma kilidi yoktur.
-- Android 8.0 ve üstü; compile/target API 35. Android 14+ özel amaçlı foreground service kullanır. Android'in servis bildirimi sistem gereği gösterilebilir.
-- İlk açılışta **İzlemeyi etkinleştir** düğmesine basın, diğer uygulamaların üzerinde gösterme iznini verin ve uygulamaya dönün. Bildirim izni, durdurma kontrolünü görünür kılar. Android veya üretici uygulamayı zorla durdurursa izleme için yeniden açmak gerekebilir. Medya ses düzeyi duyulabilir olmalıdır.
-- Kilit ekranına çizim yapılmaz. Sistem çubukları ve kilit koruması Android'in denetiminde kalır.
+- İlk açılışta üstte gösterme izni Android ayarlarından bir kez istenir. Sesli bildirim servisi otomatik başlar; izlemeyi etkinleştirme/durdurma düğmesi yoktur. İzin reddedildiyse uygulama içindeki izin metniyle tekrar istenebilir. Kablo olayları izin ekranını açmaz.
+- Şarj bağlantısında bir kez **Bismillah**, pil ilk kez %100 olduğunda bir kez **Elhamdülillah. Şarj yüzde yüz.** der. Kablo çıkarılıp tekrar takılınca yeni oturum başlar.
+- Bağlantı anında telefon kilitliyse, ekran Android tarafından aydınlatıldığında siyah şarj göstergesi kilidi kaldırmadan görünür. Telefon kilidi zaten çözülmüşse yalnızca ses duyulur; açık uygulamanın üzerine gösterge gelmez.
+- Şarj göstergesinde merkezde parlak yüzde çemberi ve tam 100 siyah içli kutu vardır. Gerçek pil seviyesine göre alttan yukarı doğru yalnızca ince yeşil çerçeveleri oluşur.
+- Şarj söküldüğünde, ekran kapandığında, kilit açıldığında veya göstergeye dokunulduğunda gösterge kapanır. Dokunma veya kilidi çözme aynı kablo oturumunda göstergeyi yeniden açmaz. Mevcut duvar kâğıdı ve kilit değiştirilmez; uygulama zorla ekran uyandırmaz veya uyanık tutmaz.
+- Sunucu, reklam, analiz, konum, hesap veya internet izni yoktur. Türkçe kadın sesleri derleme sırasında Piper sinir ağı ve MIT lisanslı [İlkiz ses modeli](https://huggingface.co/ilkeraktuna/piper-tts-tr-ilkiz-medium) ile üretilir, güçlendirilir ve WAV olarak APK'ya gömülür. Telefonun medya ses ayarı değiştirilmez.
+- Android'in pil, ekran ve kilit olaylarını dinler; sürekli sorgulama, sonsuz animasyon veya uyanık tutma kilidi yoktur. Pil yüzdesi değişmiyorsa ekran yeniden çizilmez.
+- Android 8.0 ve üstü; compile/target API 35. Android 14+ özel amaçlı foreground service kullanır. Android, arka plan izleme servisini sistem arayüzünde gösterebilir. Telefonu sistem ayarlarından zorla durdurmak veya üretici pil kısıtlaması izlemeyi kesebilir; yeniden açmak gerekebilir.
+- Üretici veya Android sürümü arka plandan kilit ekranı etkinliği açılmasını kısıtlayabilir. Bu durumda ses bildirimi çalışır, kilit ekranı değiştirilmez. Android fiziksel ekranı kendisi uyandırmazsa gösterge ekranın doğal açılışına kadar çizilmez.
 
 ## Derleme
 
-GitHub Actions, Java 17, Android SDK 35 araçları (AAPT2, D8, zipalign, apksigner) ve Python/Piper kullanır. Gradle/Maven bağımlılığı olmadan doğrudan APK oluşturur. Android Studio için ayrıca Gradle projesi sağlanır. Derlemeden önce geometri testleri çalışır ve APK'nın imzası ile INTERNET izninin bulunmadığı doğrulanır. Başarılı derlemelerde APK Releases altında ve Actions artifact olarak yayınlanır.
+GitHub Actions, Java 17, Android SDK 35 araçları (AAPT2, D8, zipalign, apksigner) ve Python/Piper kullanır. Gradle/Maven bağımlılığı olmadan doğrudan APK oluşturur. Android Studio için ayrıca Gradle projesi sağlanır. Derlemeden önce geometri ve bağlantı/ekran durumu testleri çalışır; APK imzası ve internet izninin olmadığı doğrulanır. Başarılı derlemelerde APK Releases ve Actions artifact olarak yayınlanır.
 
 Yerel Linux derlemesi:
 
@@ -22,4 +23,4 @@ bash tools/generate-audio.sh
 bash tools/build-apk.sh     # ANDROID_HOME kurulmuş olmalıdır.
 ```
 
-APK konumu ve CI çıktısı: `100.apk`. Android Studio/Gradle ile alternatif derleme: `gradle :app:assembleDebug`. İlk sürüm test amaçlı debug imzasıyla oluşturulur; farklı bilgisayarda üretilen debug imzası farklı olabileceğinden sonraki imza geçişinde yeniden kurulum gerekebilir.
+APK konumu: `100.apk`. Android Studio/Gradle ile alternatif derleme: `gradle :app:assembleDebug`. Test imzaları farklı derlemelerde değişebilir; önceki APK üzerine yüklenemezse kaldırıp yeniden yüklemek gerekir.

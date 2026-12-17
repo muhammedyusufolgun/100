@@ -29,8 +29,9 @@ jobs:
       - name: Test tile geometry
         run: |
           mkdir -p /tmp/charge-test
-          javac -d /tmp/charge-test app/src/main/java/com/olgun/yuz/TileGeometry.java tests/TileGeometryTest.java
+          javac -d /tmp/charge-test app/src/main/java/com/olgun/yuz/TileGeometry.java tests/TileGeometryTest.java app/src/main/java/com/olgun/yuz/ChargeSession.java tests/ChargeSessionTest.java
           java -cp /tmp/charge-test com.olgun.yuz.TileGeometryTest
+          java -cp /tmp/charge-test com.olgun.yuz.ChargeSessionTest
       - name: Build APK with Android SDK tools
         run: bash tools/build-apk.sh
       - name: Verify APK signature and permissions
@@ -51,5 +52,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.1-build-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" 100.apk --target "$GITHUB_SHA" --title "%100 — Android" --notes "Siyah içli ince yeşil çerçeveler, daha doğal Türkçe ses, düşük güç tüketimi için olay tabanlı izleme. Test imzalı APK."
+          TAG="v1.2-build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" 100.apk --target "$GITHUB_SHA" --title "%100 — Android" --notes "İlk çalıştırmada özel ekran izni, otomatik şarj bildirimi, kilit korunarak gösterge, kilit açıkken yalnızca ses. Test imzalı APK."

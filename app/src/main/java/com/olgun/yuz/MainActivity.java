@@ -1,34 +1,30 @@
 package com.olgun.yuz;
 
-import android.Manifest;
 import android.app.Activity;
 import android.content.*;
-import android.content.pm.PackageManager;
-import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.*;
 import android.provider.Settings;
 import android.view.*;
 import android.widget.*;
 
+/** First launch performs one-time setup; all later charging events are automatic. */
 public final class MainActivity extends Activity {
+    private static final String ASKED="display_permission_asked";
     private SharedPreferences prefs;
     private ChargeView preview;
-    private TextView state;
-    private Button toggle;
-    private boolean pendingPermission;
+    private TextView state,hint;
     private boolean receiverRegistered;
     private final BroadcastReceiver battery=new BroadcastReceiver(){
         @Override public void onReceive(Context context,Intent intent){
-            preview.setLevel(ChargeService.readPercent(intent,0),true);
+            if(Intent.ACTION_BATTERY_CHANGED.equals(intent.getAction()))
+                preview.setLevel(ChargeService.readPercent(intent,0),true);
         }
     };
     private int dp(float x){return Math.round(x*getResources().getDisplayMetrics().density);}
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);
-        pendingPermission=saved!=null && saved.getBoolean("pending");
         prefs=getSharedPreferences(ChargeService.PREFS,MODE_PRIVATE);
         LinearLayout outer=new LinearLayout(this);
         outer.setOrientation(LinearLayout.VERTICAL);
@@ -51,20 +47,11 @@ public final class MainActivity extends Activity {
         outer.addView(state);
         preview=new ChargeView(this);
         outer.addView(preview,new LinearLayout.LayoutParams(-1,0,1));
-        TextView hint=label("Şarja takıldığında gösterge ekran kilidi açıkken görünür. Göstergeye dokunarak kapatabilirsiniz.",13,0xffa2b9a9,false);
-        hint.setPadding(0,dp(10),0,dp(7));outer.addView(hint);
-        toggle=new Button(this);
-        toggle.setAllCaps(false);toggle.setTextSize(16);
-        toggle.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        toggle.setTextColor(0xff051a0a);
-        GradientDrawable bg=new GradientDrawable();
-        bg.setColor(0xff6bf58b);bg.setCornerRadius(dp(10));toggle.setBackground(bg);
-        toggle.setOnClickListener(v->{
-            if(prefs.getBoolean(ChargeService.ENABLED,false)) disable();
-            else beginEnable();
-        });
-        outer.addView(toggle,new LinearLayout.LayoutParams(-1,dp(48)));
-        setContentView(outer);outer.requestApplyInsets();refresh();
+        hint=label("",13,0xffa2b9a9,false);
+        hint.setPadding(0,dp(10),0,dp(7));
+        outer.addView(hint);
+        setContentView(outer);outer.requestApplyInsets();
+        refresh();
     }
     private TextView label(String text,int size,int color,boolean bold){
         TextView t=new TextView(this);t.setText(text);t.setTextSize(size);t.setTextColor(color);
@@ -82,56 +69,41 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onResume(){
         super.onResume();
-        if(pendingPermission){
-            pendingPermission=false;
-            if(Settings.canDrawOverlays(this))enable();
-        }else if(prefs.getBoolean(ChargeService.ENABLED,false)){
-            try{startForegroundService(new Intent(this,ChargeService.class));}
-            catch(RuntimeException ignored){}
-        }
+        // Android only permits asking for special access after the first launch,
+        // not while the package installer is installing the application.
+        prefs.edit().putBoolean(ChargeService.ENABLED,true).apply();
+        try{startForegroundService(new Intent(this,ChargeService.class));}
+        catch(RuntimeException e){state.setText("Android şarj servisini başlatamadı. Uygulamayı yeniden açın.");return;}
         refresh();
-    }
-    @Override protected void onSaveInstanceState(Bundle state){
-        state.putBoolean("pending",pendingPermission);
-        super.onSaveInstanceState(state);
+        if(!Settings.canDrawOverlays(this)&&!prefs.getBoolean(ASKED,false)){
+            prefs.edit().putBoolean(ASKED,true).apply();
+            requestDisplayPermission();
+        }
     }
     @Override protected void onStop(){
         if(receiverRegistered){unregisterReceiver(battery);receiverRegistered=false;}
         super.onStop();
     }
-    private void beginEnable(){
-        if(!Settings.canDrawOverlays(this)){
-            pendingPermission=true;
-            try {
-                startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:"+getPackageName())));
-            } catch(ActivityNotFoundException e){
-                pendingPermission=false;Toast.makeText(this,"Üstte gösterme iznini telefon ayarlarından verin.",Toast.LENGTH_LONG).show();
+    private void requestDisplayPermission(){
+        // If a user denies or revokes it, only this explicit setup action retries.
+        // Plugging/unplugging never opens this permission screen.
+        try{startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:"+getPackageName())));}
+        catch(ActivityNotFoundException e){
+            try{startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION));}
+            catch(ActivityNotFoundException ignored){
+                Toast.makeText(this,"Telefon ayarlarından üstte gösterme iznini verin.",Toast.LENGTH_LONG).show();
             }
-            return;
         }
-        enable();
-    }
-    private void enable(){
-        prefs.edit().putBoolean(ChargeService.ENABLED,true).apply();
-        try{
-            startForegroundService(new Intent(this,ChargeService.class));
-            if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
-                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},100);
-        }catch(RuntimeException e){
-            prefs.edit().putBoolean(ChargeService.ENABLED,false).apply();
-            Toast.makeText(this,"Şarj izleme başlatılamadı.",Toast.LENGTH_LONG).show();
-        }
-        refresh();
-    }
-    private void disable(){
-        prefs.edit().putBoolean(ChargeService.ENABLED,false).remove("plugged")
-                .remove("full_announced").remove("dismissed").apply();
-        stopService(new Intent(this,ChargeService.class));refresh();
     }
     private void refresh(){
-        boolean active=prefs.getBoolean(ChargeService.ENABLED,false);
-        state.setText(active?(Settings.canDrawOverlays(this)?"Şarj izleme etkin • Çevrimdışı":"Şarj izleme etkin • Üstte gösterme izni eksik"):"Şarj izleme kapalı • Çevrimdışı");
-        toggle.setText(active?"İzlemeyi durdur":"İzlemeyi etkinleştir");
+        boolean allowed=Settings.canDrawOverlays(this);
+        state.setText(allowed?"Otomatik şarj bildirimi • Çevrimdışı":"Sesli bildirim hazır • Ekran izni eksik");
+        hint.setText(allowed
+                ?"Kilitliyken şarj göstergesi, kilit açılmışken yalnızca ses. Kablo çıkarıldığında gösterge kapanır."
+                :"Kilitli ekran göstergesi için üstte gösterme izni verin.");
+        hint.setTextColor(allowed?0xffa2b9a9:0xff6bf58b);
+        hint.setOnClickListener(allowed?null:v->requestDisplayPermission());
+        hint.setClickable(!allowed);
     }
 }
