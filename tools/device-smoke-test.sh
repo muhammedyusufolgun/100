@@ -33,26 +33,22 @@ adb shell dumpsys activity services "$PKG" | grep ChargeService
 BEFORE=$(adb shell pidof "$PKG:monitor" | tr -d '\r')
 test -n "$BEFORE"
 adb logcat -c
-# Dismiss the launcher task exactly like an upward overview swipe.
-adb shell input keyevent KEYCODE_APP_SWITCH
-sleep 2
-SIZE=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr -d '\r')
-W=${SIZE%x*}; H=${SIZE#*x}
-adb shell input swipe "$((W/2))" "$((H*50/100))" "$((W/2))" "$((H*8/100))" 450
-sleep 2
-adb shell input keyevent KEYCODE_HOME
+# Use Android's actual task-removal operation rather than unreliable
+# display-coordinate gestures on a headless launcher. This calls
+# ActivityTaskManager.removeTask, the same framework task-removal path.
+TASK=$(grep -E '(topResumedActivity|mResumedActivity).*com.olgun.yuz/.MainActivity' <<< "$ACT" | head -1 | sed -E 's/.* t([0-9]+).*/\1/')
+[[ "$TASK" =~ ^[0-9]+$ ]]
+adb shell am stack remove "$TASK"
+sleep 3
 adb shell dumpsys activity services "$PKG" | grep ChargeService
 AFTER=$(adb shell pidof "$PKG:monitor" | tr -d '\r')
 test "$BEFORE" = "$AFTER"
-# Log or recent task absence must prove the launcher task was removed.
-LOG=$(adb logcat -d -s ChargeMonitor:I)
-if ! grep -q 'Task removed; monitor remains active' <<< "$LOG"; then
-  RECENTS=$(adb shell dumpsys activity recents)
-  if grep -E 'Recent #[0-9]+:.*com.olgun.yuz' <<< "$RECENTS"; then
-    echo "Launcher task still present"; exit 1
-  fi
+RECENTS=$(adb shell dumpsys activity recents)
+if grep -E 'Recent #[0-9]+:.*com.olgun.yuz' <<< "$RECENTS"; then
+  echo "Launcher task still present"; exit 1
 fi
-echo "PASS: launcher removed while monitor PID remains $AFTER" 
+adb logcat -d -s ChargeMonitor:I | grep 'Task removed; monitor remains active'
+echo "PASS: launcher task removed while monitor PID remains $AFTER"
 # A cable connected while unlocked produces sound, not charge UI.
 adb shell dumpsys battery set ac 1
 sleep 3
@@ -75,4 +71,4 @@ adb logcat -d -s ChargeMonitor:I | grep 'Playing full-charge speech'
 adb shell dumpsys battery unplug
 sleep 2
 adb shell dumpsys battery reset
-echo "PASS: overview swipe, live monitor PID, unlocked speech only, locked display, full speech"
+echo "PASS: Android task removal, live monitor PID, unlocked speech only, locked display, full speech"
