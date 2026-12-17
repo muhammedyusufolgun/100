@@ -12,12 +12,20 @@ curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 "$BASE/
 python3 - "$TMP" <<'PY'
 import sys,wave
 from pathlib import Path
-from piper import PiperVoice
+from piper import PiperVoice, SynthesisConfig
 tmp=Path(sys.argv[1])
 voice=PiperVoice.load(str(tmp/'ilkiz.onnx'))
-for filename,text in [('bismillah','Bismillah.'),('full_charge','Elhamdülillah. Şarj yüzde yüz.')]:
+# Explicit Turkish IPA pronunciation, final H and no vowel after it.
+# The previous free-text model sometimes vocalized the ending as 'Bismillaha'.
+explicit='[[bismilˈlɑh]]'
+phonemes=voice.phonemize(explicit)
+flat=[p for sentence in phonemes for p in sentence]
+assert ''.join(flat)=='bismilˈlɑh' and flat[-1]=='h', phonemes
+assert all(p in voice.config.phoneme_id_map for p in flat), 'Unsupported IPA symbol'
+print('Explicit Bismillah phonemes:', ''.join(flat))
+for filename,text in [('bismillah',explicit),('full_charge','Elhamdülillah. Şarj yüzde yüz.')]:
     with wave.open(str(tmp/(filename+'.wav')), 'wb') as out:
-        voice.synthesize_wav(text,out)
+        voice.synthesize_wav(text,out,syn_config=SynthesisConfig(noise_scale=0.45,noise_w_scale=0.45))
 PY
 for name in bismillah full_charge; do
   # Speech-focused compression and peak limiting: strong, clear, without clipping.

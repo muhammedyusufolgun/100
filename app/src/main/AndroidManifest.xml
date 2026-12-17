@@ -19,7 +19,7 @@
         </activity>
         <activity android:name=".ChargeDisplayActivity" android:exported="false"
             android:taskAffinity="com.olgun.yuz.charge_display"
-            android:launchMode="singleTask"
+            android:launchMode="standard"
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:enableOnBackInvokedCallback="false"

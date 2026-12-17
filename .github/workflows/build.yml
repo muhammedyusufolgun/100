@@ -26,11 +26,11 @@ jobs:
           python3 -m pip install --disable-pip-version-check piper-tts==1.3.0
           if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y ffmpeg; fi
           bash tools/generate-audio.sh
-      - name: Test tile geometry
+      - name: Test circle geometry and cable events
         run: |
           mkdir -p /tmp/charge-test
-          javac -d /tmp/charge-test app/src/main/java/com/olgun/yuz/TileGeometry.java tests/TileGeometryTest.java app/src/main/java/com/olgun/yuz/ChargeSession.java tests/ChargeSessionTest.java
-          java -cp /tmp/charge-test com.olgun.yuz.TileGeometryTest
+          javac -d /tmp/charge-test app/src/main/java/com/olgun/yuz/RingGeometry.java tests/RingGeometryTest.java app/src/main/java/com/olgun/yuz/ChargeSession.java tests/ChargeSessionTest.java
+          java -cp /tmp/charge-test com.olgun.yuz.RingGeometryTest
           java -cp /tmp/charge-test com.olgun.yuz.ChargeSessionTest
       - name: Build APK with Android SDK tools
         run: bash tools/build-apk.sh
@@ -52,5 +52,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.2-build-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" 100.apk --target "$GITHUB_SHA" --title "%100 — Android" --notes "İlk çalıştırmada özel ekran izni, otomatik şarj bildirimi, kilit korunarak gösterge, kilit açıkken yalnızca ses. Test imzalı APK."
+          TAG="v1.3-build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" 100.apk --target "$GITHUB_SHA" --title "%100 — Android" --notes "Siyah zeminde tek yeşil çember, Bismillah için H ile biten Türkçe fonem dizisi, her kablo bağlantısında kilide göre gösterge ve ses. Test imzalı APK."

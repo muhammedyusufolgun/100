@@ -3,36 +3,63 @@ package com.olgun.yuz;
 import android.app.Activity;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 
-/** Occludes the lock screen without unlocking it or waking a sleeping display. */
+/** Displays the charge circle above keyguard; never dismisses or unlocks keyguard. */
 public final class ChargeDisplayActivity extends Activity {
+    static final String SESSION="charge_session", WAKE="charge_wake";
     private ChargeView view;
     private boolean closing;
+    private long token;
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
+        token=getIntent().getLongExtra(SESSION,-1L);
+        boolean wake=getIntent().getBooleanExtra(WAKE,false);
+        // A delayed/replayed start must not wake a phone after unplug or unlock.
+        if(!ChargeService.isCurrentLockedSession(token)){closeDisplay();return;}
         if(Build.VERSION.SDK_INT>=27){
             setShowWhenLocked(true);
-            setTurnScreenOn(false);
+            setTurnScreenOn(wake);
         }else{
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
+            if(wake)getWindow().addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         }
-        // Never request keyguard dismissal, acquire a wake lock or keep the screen on.
+        // Full-screen black; system navigation can be revealed by a swipe.
+        getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
+                WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        if(Build.VERSION.SDK_INT>=30){
+            WindowInsetsController controller=getWindow().getInsetsController();
+            if(controller!=null){
+                controller.hide(WindowInsets.Type.systemBars());
+                controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        }else{
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        }
         view=new ChargeView(this);
         view.setOnClickListener(v->dismissForSession());
         setContentView(view);
-        ChargeService.attachDisplay(this);
+        if(!ChargeService.attachDisplay(this,token)){closeDisplay();return;}
         sync();
     }
     @Override protected void onResume(){
         super.onResume();
         sync();
+        // This is a one-shot wake, never a repeated wake or KEEP_SCREEN_ON.
+        if(!closing)getWindow().getDecorView().postDelayed(()->{
+            if(Build.VERSION.SDK_INT>=27)setTurnScreenOn(false);
+            else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        },1000);
     }
     private void sync(){
-        if(!ChargeService.syncDisplay(this)) closeDisplay();
+        if(!ChargeService.syncDisplay(this,token))closeDisplay();
     }
-    void showPercent(int percent,boolean animate){
-        if(!closing && view!=null)view.setLevel(percent,animate);
+    void showPercent(int percent){
+        if(!closing&&view!=null)view.setLevel(percent,false);
     }
     void closeDisplay(){
         if(closing)return;
@@ -41,7 +68,7 @@ public final class ChargeDisplayActivity extends Activity {
         overridePendingTransition(0,0);
     }
     private void dismissForSession(){
-        ChargeService.dismissCurrentDisplay();
+        ChargeService.dismissCurrentDisplay(token);
         closeDisplay();
     }
     @Override public void onBackPressed(){dismissForSession();}

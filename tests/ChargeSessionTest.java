@@ -5,32 +5,29 @@ public final class ChargeSessionTest {
     }
     public static void main(String[] args){
         ChargeSession s=new ChargeSession(false,false,false);
-        var e=s.battery(true,53,true);
-        check(e.connected&&!e.full,"Locked attach: Bismillah");
-        check(!s.mayDisplay(false,true),"Screen asleep: no forced wake");
-        check(s.mayDisplay(true,true),"Naturally lit locked screen: show");
-        check(!s.mayDisplay(true,false),"Never show when unlocked");
-        e=s.battery(true,53,true);
-        check(!e.connected&&!e.full&&!e.changed,"Duplicate broadcast ignored");
-        e=s.battery(false,53,true);
-        check(e.disconnected&&!s.mayDisplay(true,true),"Unplug: close display");
-        e=s.battery(true,54,false);
-        check(e.connected&&!s.mayDisplay(true,false)&&!s.mayDisplay(true,true),
-                "Unlocked reconnect: sound only for entire cable session");
-        e=s.battery(true,100,false);
-        check(e.full,"Full: announce Elhamdülillah Şarj yüzde yüz");
-        check(!s.battery(true,100,false).full,"Full announced only once");
-        check(!s.battery(true,99,false).full&&!s.battery(true,100,false).full,
-                "Level dip: no repeat full");
-        s.battery(false,100,false);
-        e=s.battery(true,100,true);
-        check(e.connected&&e.full,"New cable at 100: two sequential announcements");
-        check(s.dismissDisplay()&&!s.mayDisplay(true,true),"Dismiss remains until unplug");
-        s.battery(false,100,true);
-        check(s.battery(true,100,true).connected&&s.mayDisplay(true,true),"Next locked attach resets");
+        check(s.power(true,true).connected,"Locked attach: Bismillah");
+        check(s.mayDisplay(true),"Locked screen can show/wake without dismissing keyguard");
+        check(!s.mayDisplay(false),"Unlocked screen must not show");
+        check(!s.power(true,true).connected&&!s.level(53,true),"Duplicate plug/level ignored");
+        check(s.power(false,true).disconnected&&!s.mayDisplay(true),"Unplug: close");
+        check(!s.level(53,true)&&!s.plugged(),"Stale sticky sample must not reconnect");
+        check(s.power(true,true).connected&&s.mayDisplay(true),"Immediate locked replug: both sound and display");
+        check(!s.level(53,false)&&s.plugged(),"Stale unplug sample must not disconnect");
+        for(int i=0;i<5;i++){
+            check(s.power(false,true).disconnected,"Every real disconnect");
+            check(s.power(true,true).connected&&s.mayDisplay(true),"Every real locked reconnect");
+        }
+        s.power(false,true);
+        check(s.power(true,false).connected&&!s.mayDisplay(false)&&!s.mayDisplay(true),"Unlocked session: only sound");
+        check(s.level(100,true),"Full: announce once");
+        check(!s.level(100,true)&&!s.level(99,true)&&!s.level(100,true),"No duplicate full");
+        s.power(false,false);
+        check(s.power(true,true).connected&&s.level(100,true),"Replug at 100: both sounds");
+        check(s.dismissDisplay()&&!s.mayDisplay(true),"User dismisses or unlocks current session");
+        s.power(false,true);
+        check(s.power(true,true).connected&&s.mayDisplay(true),"Next locked attach resets dismissal");
         ChargeSession restored=new ChargeSession(true,true,true);
-        e=restored.battery(true,100,true);
-        check(!e.connected&&!e.full&&restored.mayDisplay(true,true),"Service restart: no duplicate speech");
-        System.out.println("PASS: locked/unlocked connection, sleeping screen, unplug/reconnect, duplicate events, %100, restore");
+        check(!restored.power(true,true).connected&&!restored.level(100,true)&&restored.mayDisplay(true),"Restore without duplicate sounds");
+        System.out.println("PASS: locked/unlocked, five rapid cable cycles, stale battery events, 100%, dismissal/restore");
     }
 }
