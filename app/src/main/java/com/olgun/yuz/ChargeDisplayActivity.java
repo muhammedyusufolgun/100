@@ -30,25 +30,32 @@ public final class ChargeDisplayActivity extends Activity {
         // Full-screen black; system navigation can be revealed by a swipe.
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
                 WindowManager.LayoutParams.FLAG_FULLSCREEN);
-        applyImmersive();
         view=new ChargeView(this);
         view.setOnClickListener(v->dismissForSession());
+        // Create the window decor BEFORE asking for its insets controller.
+        // Calling PhoneWindow.getInsetsController on a null DecorView caused
+        // a fatal crash when launched over a sleeping/locked phone.
         setContentView(view);
+        applyImmersive();
         if(!ChargeService.attachDisplay(this,token)){closeDisplay();return;}
         sync();
     }
     private void applyImmersive(){
+        // getDecorView() initializes the decor even if the window is not yet
+        // attached. View.getWindowInsetsController() safely returns null then.
+        View decor=getWindow().getDecorView();
         if(Build.VERSION.SDK_INT>=30){
             getWindow().setDecorFitsSystemWindows(false);
-            WindowInsetsController controller=getWindow().getInsetsController();
+            WindowInsetsController controller=decor.getWindowInsetsController();
             if(controller!=null){
                 controller.hide(WindowInsets.Type.systemBars());
                 controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                return;
             }
-        }else{
-            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|
-                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         }
+        // Initial layout fallback; onWindowFocusChanged reapplies the modern API.
+        decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
     }
     @Override protected void onResume(){
         super.onResume();

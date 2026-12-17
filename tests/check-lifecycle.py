@@ -26,4 +26,9 @@ for name in ["MainActivity.java","ChargeDisplayActivity.java","ChargeService.jav
     for term in forbidden: assert term not in src,(name,term)
 assert "return START_STICKY;" in (java/"ChargeService.java").read_text()
 assert "ACTION_ENABLE" in (java/"MainActivity.java").read_text()
+display_code=(java/"ChargeDisplayActivity.java").read_text()
+assert display_code.index("setContentView(view);") < display_code.index("applyImmersive();")
+assert "getWindow().getInsetsController()" not in display_code
+assert "decor.getWindowInsetsController()" in display_code
+assert "Context.RECEIVER_EXPORTED" in (java/"ChargeService.java").read_text()
 print("PASS: independent monitor process, task removal policy, secure lock display, boot recovery, no INTERNET")

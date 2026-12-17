@@ -65,13 +65,28 @@ sleep 3
 adb logcat -c
 adb shell cmd battery set -f ac 1
 adb shell dumpsys battery
-sleep 4
+sleep 7
 adb logcat -d -s ChargeMonitor:I | grep 'Playing Bismillah'
 adb logcat -d -s ChargeMonitor:I | grep 'Locked charge display attached'
+ACT=$(adb shell dumpsys activity activities)
+grep -E '(topResumedActivity|mResumedActivity).*com.olgun.yuz/.ChargeDisplayActivity' <<< "$ACT"
 adb shell cmd battery set -f level 100
 sleep 4
 adb logcat -d -s ChargeMonitor:I | grep 'Playing full-charge speech'
 adb shell cmd battery unplug -f
 sleep 2
+ACT=$(adb shell dumpsys activity activities)
+if grep -E '(topResumedActivity|mResumedActivity).*com.olgun.yuz/.ChargeDisplayActivity' <<< "$ACT"; then exit 1; fi
+test "$(adb shell pidof "$PKG:monitor" | tr -d '\r')" = "$BEFORE"
+# A repeated locked cable connection must create a new audible and visual session.
+adb shell cmd battery set -f level 59
+adb logcat -c
+adb shell cmd battery set -f ac 1
+sleep 7
+adb logcat -d -s ChargeMonitor:I | grep 'Playing Bismillah'
+adb logcat -d -s ChargeMonitor:I | grep 'Locked charge display attached'
+adb shell cmd battery unplug -f
+sleep 2
+test "$(adb shell pidof "$PKG:monitor" | tr -d '\r')" = "$BEFORE"
 adb shell cmd battery reset -f
 echo "PASS: Android task removal, live monitor PID, unlocked speech only, locked display, full speech"
