@@ -1,14 +1,12 @@
 package com.olgun.yuz;
 
-/** Explicit power edges identify sessions. Battery snapshots only report the % and
- * can reconcile a missed edge. A new cable can announce full once, even if at 100. */
+/** Cable edges and lock cycles are deliberately independent. No Android dependency. */
 public final class ChargeSession {
-    private boolean plugged, fullAnnounced, lockedSession;
+    private boolean plugged, fullAnnounced, displayDismissed, unlockedSinceLock;
     private int percent;
-    public ChargeSession(boolean plugged,boolean fullAnnounced,boolean lockedSession){
+    public ChargeSession(boolean plugged,boolean fullAnnounced){
         this.plugged=plugged;
         this.fullAnnounced=plugged&&fullAnnounced;
-        this.lockedSession=plugged&&lockedSession;
     }
     public static final class Event {
         public final boolean connected,disconnected,changed;
@@ -17,17 +15,17 @@ public final class ChargeSession {
             this.changed=connected||disconnected;
         }
     }
-    public Event power(boolean power,boolean locked){
+    public Event power(boolean power){
         boolean connected=power&&!plugged,disconnected=!power&&plugged;
-        if(connected){
-            plugged=true;fullAnnounced=false;lockedSession=locked;
-        }else if(disconnected){
-            plugged=false;fullAnnounced=false;lockedSession=false;
+        if(connected||disconnected){
+            plugged=power;
+            fullAnnounced=false;
+            displayDismissed=false;
+            unlockedSinceLock=false;
         }
         return new Event(connected,disconnected);
     }
-    /** An actual matching snapshot supplies the level and allows full notification.
-     * A stale opposite-power snapshot must never create another cable session. */
+    /** Opposite-power snapshots must not synthesize extra cable events. */
     public boolean level(int level,boolean snapshotPlugged){
         if(snapshotPlugged!=plugged)return false;
         percent=Math.max(0,Math.min(100,level));
@@ -37,15 +35,25 @@ public final class ChargeSession {
         }
         return false;
     }
-    public boolean dismissDisplay(){
-        if(!lockedSession)return false;
-        lockedSession=false;return true;
+    /** Unlocking never shows the display, but arms the next NEW lock cycle. */
+    public void unlocked(){
+        if(plugged){unlockedSinceLock=true;displayDismissed=false;}
     }
+    /** One wake is allowed when a charging phone transitions from unlocked to locked.
+     * A screen timeout while our indicator is already shown must NOT wake it again. */
+    public boolean screenOff(){
+        boolean wake=plugged&&unlockedSinceLock;
+        unlockedSinceLock=false;
+        displayDismissed=false;
+        return wake;
+    }
+    /** A visible locked screen consumes the new-lock wake opportunity. */
+    public void lockedVisible(){unlockedSinceLock=false;}
+    public void dismissDisplay(){displayDismissed=true;unlockedSinceLock=false;}
     public boolean mayDisplay(boolean keyguardLocked){
-        return plugged&&lockedSession&&keyguardLocked;
+        return plugged&&keyguardLocked&&!displayDismissed;
     }
     public boolean plugged(){return plugged;}
     public boolean fullAnnounced(){return fullAnnounced;}
-    public boolean lockedSession(){return lockedSession;}
     public int percent(){return percent;}
 }

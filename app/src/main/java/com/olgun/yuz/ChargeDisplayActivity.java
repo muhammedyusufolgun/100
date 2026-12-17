@@ -55,6 +55,11 @@ public final class ChargeDisplayActivity extends Activity {
             else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         },1000);
     }
+    @Override public void onWindowFocusChanged(boolean hasFocus){
+        super.onWindowFocusChanged(hasFocus);
+        // Biometric unlock can change keyguard while this Activity stays resumed.
+        if(hasFocus&&!closing)sync();
+    }
     private void sync(){
         if(!ChargeService.syncDisplay(this,token))closeDisplay();
     }

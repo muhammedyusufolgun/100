@@ -4,28 +4,40 @@ cd "$(dirname "$0")/.."
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p app/src/main/res/raw
-# The neural model is only used on the build machine. Nothing is downloaded by
-# the Android app. Source: MIT-labelled Turkish female VITS / Piper model.
-BASE='https://huggingface.co/ilkeraktuna/piper-tts-tr-ilkiz-medium/resolve/3bfde6f'
-curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 "$BASE/ilkiz.onnx?download=true" -o "$TMP/ilkiz.onnx"
-curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 "$BASE/ilkiz.onnx.json" -o "$TMP/ilkiz.onnx.json"
+# Different Turkish neural voice, with a CC0 source dataset. Model download is
+# build-time only; the Android app contains just the two finished recordings.
+BASE='https://huggingface.co/rhasspy/piper-voices/resolve/e96841a85b3d633fbeb735addfdd73c2bdf091bb/tr/tr_TR/fahrettin/medium'
+MODEL='tr_TR-fahrettin-medium.onnx'
+curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 "$BASE/$MODEL?download=true" -o "$TMP/voice.onnx"
+curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 "$BASE/$MODEL.json" -o "$TMP/voice.onnx.json"
 python3 - "$TMP" <<'PY'
 import sys,wave
 from pathlib import Path
+import numpy as np
 from piper import PiperVoice, SynthesisConfig
 tmp=Path(sys.argv[1])
-voice=PiperVoice.load(str(tmp/'ilkiz.onnx'))
-# Explicit Turkish IPA pronunciation, final H and no vowel after it.
-# The previous free-text model sometimes vocalized the ending as 'Bismillaha'.
-explicit='[[bismilˈlɑh]]'
-phonemes=voice.phonemize(explicit)
-flat=[p for sentence in phonemes for p in sentence]
-assert ''.join(flat)=='bismilˈlɑh' and flat[-1]=='h', phonemes
-assert all(p in voice.config.phoneme_id_map for p in flat), 'Unsupported IPA symbol'
-print('Explicit Bismillah phonemes:', ''.join(flat))
-for filename,text in [('bismillah',explicit),('full_charge','Elhamdülillah. Şarj yüzde yüz.')]:
-    with wave.open(str(tmp/(filename+'.wav')), 'wb') as out:
-        voice.synthesize_wav(text,out,syn_config=SynthesisConfig(noise_scale=0.45,noise_w_scale=0.45))
+voice=PiperVoice.load(str(tmp/'voice.onnx'))
+# Feed the phoneme IDs directly to the new neural voice: no word expansion,
+# no text punctuation, no appended vowel, no empty split sentence.
+# Turkish Bismillah ends on the unvoiced H, with final-syllable stress.
+phonemes=list('bismilˈlɑh')
+assert phonemes[-1]=='h'
+assert all(p in voice.config.phoneme_id_map for p in phonemes), phonemes
+ids=voice.phonemes_to_ids(phonemes)
+print('Direct Bismillah phonemes:', ''.join(phonemes), 'IDs:', ids)
+config=SynthesisConfig(length_scale=1.12,noise_scale=0.4,noise_w_scale=0.4)
+audio=voice.phoneme_ids_to_audio(ids, config)
+assert audio.ndim==1 and np.all(np.isfinite(audio))
+audio=audio/max(float(np.max(np.abs(audio))),1e-8)*0.88
+# Fade the very end of the model's trailing silence gently to suppress clicks.
+fade=min(len(audio),int(voice.config.sample_rate*.025))
+audio[-fade:]*=np.linspace(1,0,fade)
+with wave.open(str(tmp/'bismillah.wav'),'wb') as out:
+    out.setparams((1,2,voice.config.sample_rate,0,'NONE','not compressed'))
+    out.writeframes(np.clip(audio*32767,-32767,32767).astype('<i2').tobytes())
+with wave.open(str(tmp/'full_charge.wav'),'wb') as out:
+    voice.synthesize_wav('Elhamdülillah. Şarj yüzde yüz.',out,
+                         syn_config=SynthesisConfig(length_scale=1.06,noise_scale=0.45,noise_w_scale=0.45))
 PY
 for name in bismillah full_charge; do
   # Speech-focused compression and peak limiting: strong, clear, without clipping.

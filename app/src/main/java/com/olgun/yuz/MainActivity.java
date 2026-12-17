@@ -100,7 +100,7 @@ public final class MainActivity extends Activity {
         boolean allowed=Settings.canDrawOverlays(this);
         state.setText(allowed?"Otomatik şarj bildirimi • Çevrimdışı":"Sesli bildirim hazır • Ekran izni eksik");
         hint.setText(allowed
-                ?"Kilitliyken şarj göstergesi, kilit açılmışken yalnızca ses. Kablo çıkarıldığında gösterge kapanır."
+                ?"Şarjdayken ekran kilitlenirse gösterge açılır. Kilit açıkken yalnızca ses duyulur. Kablo çıkarıldığında gösterge kapanır."
                 :"Kilitli ekran göstergesi için üstte gösterme izni verin.");
         hint.setTextColor(allowed?0xffa2b9a9:0xff6bf58b);
         hint.setOnClickListener(allowed?null:v->requestDisplayPermission());

@@ -18,14 +18,14 @@ public final class ChargeService extends Service {
     private final ArrayDeque<Integer> speechQueue=new ArrayDeque<>();
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final Runnable reconcile=this::reconcileBattery;
-    private final Runnable retryDisplay=()->requestDisplay(false,false);
+    private Runnable lockCheck, displayRetry;
     private SharedPreferences prefs;
     private KeyguardManager keyguard;
     private PowerManager power;
     private ChargeSession session;
     private ChargeDisplayActivity display;
     private MediaPlayer speech;
-    private boolean registered, displayRequested, initialSync;
+    private boolean registered, displayRequested;
     private long token=SystemClock.elapsedRealtimeNanos();
 
     private final BroadcastReceiver receiver=new BroadcastReceiver(){
@@ -51,19 +51,17 @@ public final class ChargeService extends Service {
                     handler.postDelayed(reconcile,500);
                 }
             }else if(Intent.ACTION_SCREEN_OFF.equals(action)){
+                boolean wake=session.screenOff();
                 closeDisplay();
+                // Only an unlocked -> newly locked transition may wake again.
+                // Normal timeout of the locked indicator never starts a wake loop.
+                if(wake)checkLock(true,0);
             }else if(Intent.ACTION_USER_PRESENT.equals(action)){
-                dismissSessionDisplay();
+                session.unlocked();
+                closeDisplay();
             }else if(Intent.ACTION_SCREEN_ON.equals(action)){
-                // A screen naturally woken during this locked cable session can show
-                // the indicator. Never wake on ordinary battery level changes.
-                if(display==null&&!displayRequested){
-                    requestDisplay(false,false);
-                    if(session.plugged()&&session.lockedSession()&&!displayRequested){
-                        handler.removeCallbacks(retryDisplay);
-                        handler.postDelayed(retryDisplay,180);
-                    }
-                }
+                // Screen state can arrive before the lock manager updates.
+                if(display==null&&!displayRequested&&lockCheck==null)checkLock(false,0);
             }
         }
     };
@@ -74,8 +72,7 @@ public final class ChargeService extends Service {
         prefs=getSharedPreferences(PREFS,MODE_PRIVATE);
         keyguard=getSystemService(KeyguardManager.class);
         power=getSystemService(PowerManager.class);
-        session=new ChargeSession(prefs.getBoolean("plugged",false),prefs.getBoolean("full_announced",false),
-                prefs.getBoolean("locked_session",false));
+        session=new ChargeSession(prefs.getBoolean("plugged",false),prefs.getBoolean("full_announced",false));
     }
     @Override public int onStartCommand(Intent intent,int flags,int startId){
         if(!prefs.getBoolean(ENABLED,false)){stopSelf();return START_NOT_STICKY;}
@@ -97,9 +94,12 @@ public final class ChargeService extends Service {
             if(sticky!=null){
                 applyPower(isPlugged(sticky),false);
                 applyLevel(sticky);
-                initialSync=true;
             }
-        }else if(initialSync)requestDisplay(false,false);
+        }
+        if(session.plugged()&&power.isInteractive()){
+            if(locked())requestDisplay(false,true);
+            else session.unlocked();
+        }
         return START_STICKY;
     }
     private Notification buildNotice(){
@@ -135,30 +135,41 @@ public final class ChargeService extends Service {
         if(b==null)return;
         applyPower(isPlugged(b),true);
         applyLevel(b);
-        initialSync=true;
     }
     private void applyPower(boolean connected,boolean wakeNewConnection){
-        // Query the actual lock state only when entering a new cable session.
-        ChargeSession.Event e=session.power(connected,connected&&!session.plugged()&&(locked()||!power.isInteractive()));
+        ChargeSession.Event e=session.power(connected);
         if(!e.changed)return;
-        token++;
         closeDisplay();
         persist();
         if(e.connected){
             enqueue(R.raw.bismillah);
-            // A real new locked connection gets one permitted wake; the secure
-            // keyguard remains engaged and its ordinary timeout stays unchanged.
-            requestDisplay(wakeNewConnection,true);
-            // A sleeping display may report the keyguard transition a fraction
-            // later. Confirm that it is actually locked before requesting wake.
-            if(wakeNewConnection&&session.lockedSession()&&!displayRequested){
-                final long currentToken=token;
-                handler.postDelayed(()->{
-                    if(token==currentToken&&display==null&&!displayRequested)
-                        requestDisplay(true,true);
-                },250);
-            }
+            // Unlocked: no activity launch; service stays in background.
+            // Locked or sleeping: wait briefly for the actual lock state if needed.
+            if(locked()||!power.isInteractive())checkLock(wakeNewConnection,0);
+            else session.unlocked();
         }
+    }
+
+    /** Bounded one-shot follow-ups only after a power or screen event. No polling. */
+    private void checkLock(boolean wake,int attempt){
+        if(!session.plugged()||!Settings.canDrawOverlays(this))return;
+        if(locked()){
+            session.lockedVisible();
+            requestDisplay(wake,true);
+            return;
+        }
+        // If lock is delayed by the phone, re-evaluate on screen-on as well.
+        // These few callbacks cover the immediate Samsung/Android lock transition.
+        if(attempt<3){
+            if(lockCheck!=null)handler.removeCallbacks(lockCheck);
+            final long currentToken=token;
+            long delay=attempt==0?180:attempt==1?450:900;
+            lockCheck=()->{
+                lockCheck=null;
+                if(token==currentToken)checkLock(wake,attempt+1);
+            };
+            handler.postDelayed(lockCheck,delay);
+        }else if(power.isInteractive())session.unlocked();
     }
     private void applyLevel(Intent b){
         boolean connected=isPlugged(b);
@@ -167,15 +178,16 @@ public final class ChargeService extends Service {
         boolean full=session.level(readPercent(b,previous),connected);
         if(full){persist();enqueue(R.raw.full_charge);}
         if(display!=null&&previous!=session.percent())display.showPercent(session.percent());
-        initialSync=true;
-        // This also handles service restoration when the display is already lit.
-        if(display==null&&!displayRequested&&power.isInteractive())requestDisplay(false,false);
+        // Only actual percent changes redraw. Cable and screen events own display launches.
+        if(display!=null&&!displayAllowed()){
+            if(!locked())session.unlocked();
+            closeDisplay();
+        }
     }
     private void persist(){
         prefs.edit().putBoolean("plugged",session.plugged())
                 .putBoolean("full_announced",session.fullAnnounced())
-                .putBoolean("locked_session",session.lockedSession())
-                .remove("dismissed").apply();
+                .remove("locked_session").remove("dismissed").apply();
     }
     private boolean displayAllowed(){
         return session.mayDisplay(locked())&&Settings.canDrawOverlays(this);
@@ -191,24 +203,35 @@ public final class ChargeService extends Service {
                         Intent.FLAG_ACTIVITY_NO_ANIMATION|Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS);
         try{startActivity(i);}catch(RuntimeException ignored){}
         if(allowRetry){
-            // A single recovery attempt covers the previous task's finish during
-            // rapid unplug/replug. It does not poll or repeatedly wake the screen.
-            handler.postDelayed(()->{
-                if(token==requestedToken&&displayAllowed()&&display==null&&displayRequested){
+            // A single recovery attempt covers an older task finishing or a
+            // temporarily deferred activity launch. No persistent wake or polling.
+            displayRetry=()->{
+                displayRetry=null;
+                if(token==requestedToken&&display==null&&displayRequested){
                     displayRequested=false;
-                    requestDisplay(wake,false);
+                    if(displayAllowed())requestDisplay(wake,false);
                 }
-            },650);
+            };
+            handler.postDelayed(displayRetry,650);
+        }else{
+            // A refused start must not leave future screen events permanently blocked.
+            displayRetry=()->{
+                displayRetry=null;
+                if(token==requestedToken&&display==null)displayRequested=false;
+            };
+            handler.postDelayed(displayRetry,950);
         }
     }
     private void closeDisplay(){
-        handler.removeCallbacks(retryDisplay);
+        if(lockCheck!=null){handler.removeCallbacks(lockCheck);lockCheck=null;}
+        if(displayRetry!=null){handler.removeCallbacks(displayRetry);displayRetry=null;}
+        token++; // Invalidate delayed Activity launches even within the same cable session.
         displayRequested=false;
         ChargeDisplayActivity old=display;display=null;
         if(old!=null)old.closeDisplay();
     }
     private void dismissSessionDisplay(){
-        if(session.dismissDisplay())persist();
+        session.dismissDisplay();
         closeDisplay();
     }
     static boolean isCurrentLockedSession(long t){
@@ -220,6 +243,8 @@ public final class ChargeService extends Service {
         if(s==null||s.token!=t||!s.displayAllowed())return false;
         ChargeDisplayActivity old=s.display;
         s.display=a;s.displayRequested=true;
+        s.session.lockedVisible();
+        if(s.displayRetry!=null){s.handler.removeCallbacks(s.displayRetry);s.displayRetry=null;}
         if(old!=null&&old!=a)old.closeDisplay();
         return true;
     }
@@ -231,7 +256,7 @@ public final class ChargeService extends Service {
     }
     static void detachDisplay(ChargeDisplayActivity a){
         ChargeService s=active;
-        if(s!=null&&s.display==a)s.display=null;
+        if(s!=null&&s.display==a){s.display=null;s.displayRequested=false;}
     }
     static void dismissCurrentDisplay(long t){
         ChargeService s=active;

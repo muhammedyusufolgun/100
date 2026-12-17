@@ -52,5 +52,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.3-build-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" 100.apk --target "$GITHUB_SHA" --title "%100 — Android" --notes "Siyah zeminde tek yeşil çember, Bismillah için H ile biten Türkçe fonem dizisi, her kablo bağlantısında kilide göre gösterge ve ses. Test imzalı APK."
+          TAG="v1.4-build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" 100.apk --target "$GITHUB_SHA" --title "%100 — Android" --notes "Yeni Türkçe ses modeli ve doğrudan H ile biten fonem sentezi; her bağlantıda ses, şarj sırasında sonradan kilitlenince de gösterge. Kilit açıkken uygulama öne gelmez. Test imzalı APK."
