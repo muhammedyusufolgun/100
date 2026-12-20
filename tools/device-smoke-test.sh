@@ -42,13 +42,29 @@ adb shell input swipe "$CX" "$CY" "$CX" "$CY" 5300
 sleep 1
 adb shell uiautomator dump /sdcard/charge-ui.xml >/dev/null
 adb pull /sdcard/charge-ui.xml /tmp/charge-ui.xml >/dev/null
-read -r BX BY < <(python3 - <<'PY'
+read -r TX TY < <(python3 - <<'PY'
 import xml.etree.ElementTree as ET
 import re
 root=ET.parse('/tmp/charge-ui.xml')
 assert len([n for n in root.iter('node') if n.get('class')=='android.widget.EditText'])==2
 assert {'Şarja Takılınca:','Şarja %100 Dolduğunda:'}.issubset({n.get('text') for n in root.iter('node')})
 assert any('Muhammed Yusuf OLGUN' in (n.get('content-desc') or '') for n in root.iter('node'))
+assert any(n.get('content-desc')=='Bayrak kırmızısı, seçili' for n in root.iter('node'))
+tile=next(n for n in root.iter('node') if n.get('content-desc')=='Turkuaz')
+x1,y1,x2,y2=map(int,re.findall(r'\d+',tile.get('bounds')))
+print((x1+x2)//2,(y1+y2)//2)
+PY
+)
+adb shell input tap "$TX" "$TY"
+sleep 1
+adb shell input swipe "$CX" "$((CY+400))" "$CX" "$((CY-400))" 400
+adb shell uiautomator dump /sdcard/charge-ui.xml >/dev/null
+adb pull /sdcard/charge-ui.xml /tmp/charge-ui.xml >/dev/null
+read -r BX BY < <(python3 - <<'PY'
+import xml.etree.ElementTree as ET
+import re
+root=ET.parse('/tmp/charge-ui.xml')
+assert any(n.get('content-desc')=='Turkuaz, seçili' for n in root.iter('node'))
 button=next(n for n in root.iter('node') if n.get('text','').lower()=='kaydet')
 x1,y1,x2,y2=map(int,re.findall(r'\d+',button.get('bounds')))
 print((x1+x2)//2,(y1+y2)//2)
@@ -58,7 +74,8 @@ adb shell input tap "$BX" "$BY"
 sleep 1
 adb shell cat /data/user_de/0/"$PKG"/shared_prefs/speech_settings.xml | grep 'connected_text'
 adb shell cat /data/user_de/0/"$PKG"/shared_prefs/speech_settings.xml | grep 'full_text'
-echo "PASS: one five-second settings hold and durable text save"
+adb shell cat /data/user_de/0/"$PKG"/shared_prefs/speech_settings.xml | grep 'name="indicator_color" value="-16728155"'
+echo "PASS: one five-second settings hold and durable text and color save"
 ACT=$(adb shell dumpsys activity activities)
 adb logcat -d -s ChargeMonitor:I
 adb logcat -c

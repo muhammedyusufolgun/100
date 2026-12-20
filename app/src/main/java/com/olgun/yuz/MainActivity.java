@@ -21,6 +21,8 @@ public final class MainActivity extends Activity {
     private ScrollView settingsPanel;
     private LinearLayout settingsContent;
     private EditText connectedField, fullField;
+    private int savedColor=IndicatorPalette.DEFAULT, selectedColor=IndicatorPalette.DEFAULT;
+    private final TextView[] colorTiles=new TextView[IndicatorPalette.COLORS.length];
     private Button overlay,batteryOpt;
     private boolean receiverRegistered;
     private final BroadcastReceiver battery=new BroadcastReceiver(){
@@ -69,6 +71,7 @@ public final class MainActivity extends Activity {
         try{startForegroundService(new Intent(this,ChargeService.class).setAction(ChargeService.ACTION_ENABLE));}
         catch(RuntimeException e){Toast.makeText(this,"Şarj hizmeti başlatılamadı. Uygulamayı yeniden açın.",Toast.LENGTH_LONG).show();}
         refresh();
+        if(settingsPanel==null)restoreSavedColor();
         if(!Settings.canDrawOverlays(this)&&!setup.getBoolean(ASK_DISPLAY,false)){
             setup.edit().putBoolean(ASK_DISPLAY,true).apply();requestDisplay();
         }else if(Settings.canDrawOverlays(this)&&!unrestricted()&&!setup.getBoolean(ASK_BATTERY,false)){
@@ -112,6 +115,8 @@ public final class MainActivity extends Activity {
         try{values=getContentResolver().call(SpeechSettings.URI,"read",null,null);}
         catch(RuntimeException e){values=null;}
         if(values==null){preview.setSettingsMode(false);Toast.makeText(this,"Ayarlar okunamadı.",Toast.LENGTH_LONG).show();return;}
+        savedColor=IndicatorPalette.sanitize(values.getInt(SpeechSettings.COLOR,IndicatorPalette.DEFAULT));
+        selectedColor=savedColor;preview.setIndicatorColor(savedColor);
         settingsPanel=new ScrollView(this);
         settingsPanel.setFillViewport(true);
         settingsPanel.setBackgroundColor(0xff000000);
@@ -124,6 +129,7 @@ public final class MainActivity extends Activity {
         settingsContent.addView(preview,new LinearLayout.LayoutParams(-1,dp(230)));
         connectedField=speechField(settingsContent,"Şarja Takılınca:",values.getString(SpeechSettings.CONNECTED,SpeechSettings.DEFAULT_CONNECTED));
         fullField=speechField(settingsContent,"Şarja %100 Dolduğunda:",values.getString(SpeechSettings.FULL,SpeechSettings.DEFAULT_FULL));
+        addPalette(settingsContent);
         Button save=new Button(this);save.setText("Kaydet");
         save.setOnClickListener(v->saveSpeechSettings());
         settingsContent.addView(save,new LinearLayout.LayoutParams(-1,-2));
@@ -133,13 +139,59 @@ public final class MainActivity extends Activity {
         settingsContent.requestFocus();
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
     }
+    private void restoreSavedColor(){
+        try{
+            Bundle values=getContentResolver().call(SpeechSettings.URI,"read",null,null);
+            if(values!=null)savedColor=IndicatorPalette.sanitize(values.getInt(SpeechSettings.COLOR,IndicatorPalette.DEFAULT));
+        }catch(RuntimeException ignored){}
+        preview.setIndicatorColor(savedColor);
+    }
+    private void addPalette(LinearLayout layout){
+        TextView title=new TextView(this);title.setText("Gösterge rengi");
+        title.setTextColor(0xffeeeeee);title.setTextSize(16);
+        title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        layout.addView(title);
+        for(int row=0;row<4;row++){
+            LinearLayout colors=new LinearLayout(this);colors.setOrientation(LinearLayout.HORIZONTAL);
+            layout.addView(colors,new LinearLayout.LayoutParams(-1,dp(48)));
+            for(int column=0;column<5;column++){
+                final int index=row*5+column;
+                TextView tile=new TextView(this);
+                tile.setGravity(Gravity.CENTER);tile.setTextSize(20);tile.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1f);
+                lp.setMargins(dp(3),dp(3),dp(3),dp(3));
+                colors.addView(tile,lp);colorTiles[index]=tile;
+                tile.setContentDescription(IndicatorPalette.NAMES[index]);
+                tile.setOnClickListener(v->{selectedColor=IndicatorPalette.COLORS[index];preview.setIndicatorColor(selectedColor);updatePalette();});
+            }
+        }
+        updatePalette();
+    }
+    private void updatePalette(){
+        for(int i=0;i<colorTiles.length;i++){
+            TextView tile=colorTiles[i];
+            if(tile==null)continue;
+            int color=IndicatorPalette.COLORS[i];
+            boolean selected=color==selectedColor;
+            GradientDrawable shape=new GradientDrawable();
+            shape.setColor(color);shape.setCornerRadius(dp(6));
+            if(selected)shape.setStroke(dp(3),0xffeeeeee);
+            tile.setBackground(shape);
+            int brightness=(android.graphics.Color.red(color)*299+android.graphics.Color.green(color)*587+android.graphics.Color.blue(color)*114)/1000;
+            tile.setTextColor(brightness>150?0xff000000:0xffffffff);
+            tile.setText(selected?"✓":"");
+            tile.setSelected(selected);
+            tile.setContentDescription(IndicatorPalette.NAMES[i]+(selected?", seçili":""));
+        }
+    }
     private void saveSpeechSettings(){
         Bundle data=new Bundle();
         data.putString(SpeechSettings.CONNECTED,connectedField.getText().toString());
         data.putString(SpeechSettings.FULL,fullField.getText().toString());
+        data.putInt(SpeechSettings.COLOR,selectedColor);
         try{
             Bundle result=getContentResolver().call(SpeechSettings.URI,"save",null,data);
-            if(result!=null&&result.getBoolean("saved")){closeSpeechSettings();return;}
+            if(result!=null&&result.getBoolean("saved")){savedColor=selectedColor;closeSpeechSettings();return;}
         }catch(RuntimeException ignored){}
         Toast.makeText(this,"Ayarlar kaydedilemedi. Tekrar deneyin.",Toast.LENGTH_LONG).show();
     }
@@ -150,6 +202,8 @@ public final class MainActivity extends Activity {
         settingsContent.removeView(preview);
         root.removeView(settingsPanel);
         settingsPanel=null;settingsContent=null;connectedField=null;fullField=null;
+        java.util.Arrays.fill(colorTiles,null);
+        preview.setIndicatorColor(savedColor);
         preview.setSettingsMode(false);
         root.addView(preview,0,new FrameLayout.LayoutParams(-1,-1));
         refresh();

@@ -31,6 +31,7 @@ public final class ChargeDisplayActivity extends Activity {
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
                 WindowManager.LayoutParams.FLAG_FULLSCREEN);
         view=new ChargeView(this);
+        view.setIndicatorColor(SpeechSettings.indicatorColor(this));
         view.setOnClickListener(v->dismissForSession());
         // Create the window decor BEFORE asking for its insets controller.
         // Calling PhoneWindow.getInsetsController on a null DecorView caused
@@ -80,7 +81,7 @@ public final class ChargeDisplayActivity extends Activity {
         if(!ChargeService.syncDisplay(this,token))closeDisplay();
     }
     void showPercent(int percent){
-        if(!closing&&view!=null)view.setLevel(percent,true);
+        if(!closing&&view!=null){view.setIndicatorColor(SpeechSettings.indicatorColor(this));view.setLevel(percent,true);}
     }
     void closeDisplay(){
         if(closing)return;

@@ -33,6 +33,8 @@ jobs:
           javac -d /tmp/charge-test app/src/main/java/com/olgun/yuz/RingGeometry.java tests/RingGeometryTest.java app/src/main/java/com/olgun/yuz/ChargeSession.java tests/ChargeSessionTest.java
           java -cp /tmp/charge-test com.olgun.yuz.RingGeometryTest
           java -cp /tmp/charge-test com.olgun.yuz.ChargeSessionTest
+          javac -d /tmp/charge-test app/src/main/java/com/olgun/yuz/IndicatorPalette.java tests/IndicatorPaletteTest.java
+          java -cp /tmp/charge-test com.olgun.yuz.IndicatorPaletteTest
       - name: Build APK with Android SDK tools
         run: bash tools/build-apk.sh
       - name: Verify APK signature and permissions
@@ -56,8 +58,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.9-build-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" "%100-Metin.apk" --target "$GITHUB_SHA" --title "%100 Şarj - Metin Girişli" --notes "Bayrak kırmızısı gösterge ve ikon, tek beş saniye basış, imzalı iki metin alanı, kalıcı kayıt. Test imzalı APK."
+          TAG="v2.0-build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" "%100-Metin.apk" --target "$GITHUB_SHA" --title "%100 Şarj - Metin Girişli" --notes "20 renkli gösterge paleti, varsayılan bayrak kırmızısı ve kalıcı renk/metin kaydı. Test imzalı APK."
   device-smoke:
     needs: build
     runs-on: ubuntu-latest

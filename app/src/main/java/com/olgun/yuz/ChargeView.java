@@ -14,7 +14,11 @@ import android.view.ViewConfiguration;
 
 /** One flag-red circle, centered percentage and a completely black background. */
 public final class ChargeView extends View {
-    static final int FLAG_RED=0xffe30a17;
+    private int indicatorColor=IndicatorPalette.DEFAULT;
+    public void setIndicatorColor(int color){
+        int chosen=IndicatorPalette.sanitize(color);
+        if(indicatorColor!=chosen){indicatorColor=chosen;invalidate();}
+    }
     private final Paint ring=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF circle=new RectF();
@@ -72,7 +76,7 @@ public final class ChargeView extends View {
         ring.setStrokeCap(Paint.Cap.ROUND);
         text.setTypeface(Typeface.create("sans-serif-black",Typeface.BOLD));
         text.setTextAlign(Paint.Align.CENTER);
-        text.setColor(FLAG_RED);
+        text.setColor(indicatorColor);
         signature.setColor(0xffbdbdbd);
         signature.setTextAlign(Paint.Align.CENTER);
         signature.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
@@ -128,12 +132,12 @@ public final class ChargeView extends View {
         super.onDraw(c);
         if(radius<=0)return;
         // The progress track and the illuminated arc share one circular outline.
-        ring.setColor(0xff490509);
+        ring.setColor(Color.rgb((int)(Color.red(indicatorColor)*.28f),(int)(Color.green(indicatorColor)*.28f),(int)(Color.blue(indicatorColor)*.28f)));
         c.drawCircle(cx,cy,radius,ring);
-        ring.setColor(FLAG_RED);
+        ring.setColor(indicatorColor);
         if(drawnLevel>=100f)c.drawCircle(cx,cy,radius,ring);
         else if(drawnLevel>0f)c.drawArc(circle,-90f,drawnLevel*3.6f,false,ring);
-        text.setColor(FLAG_RED);
+        text.setColor(indicatorColor);
         c.drawText(percentage,cx,baseline,text);
         if(settingsMode){
             float bottom=cy+radius+ring.getStrokeWidth()/2;
