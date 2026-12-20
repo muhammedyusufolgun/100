@@ -8,6 +8,9 @@ import android.media.MediaPlayer;
 import android.os.*;
 import android.provider.Settings;
 import java.util.ArrayDeque;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.Voice;
+import android.speech.tts.UtteranceProgressListener;
 
 /** Event-driven cable monitor. No network, polling, persistent wake locks or unlocking. */
 public final class ChargeService extends Service {
@@ -27,6 +30,12 @@ public final class ChargeService extends Service {
     private ChargeSession session;
     private ChargeDisplayActivity display;
     private MediaPlayer speech;
+    private TextToSpeech tts;
+    private boolean ttsReady, customPlaying;
+    private long customGeneration;
+    private PowerManager.WakeLock speechWake;
+    private Runnable speechTimeout;
+    private SharedPreferences speechPrefs;
     private PowerManager.WakeLock displayWake;
     private boolean registered, displayRequested;
     private long token=SystemClock.elapsedRealtimeNanos();
@@ -76,6 +85,7 @@ public final class ChargeService extends Service {
         super.onCreate();
         active=this;
         prefs=MonitorStore.open(this);
+        speechPrefs=SpeechSettings.open(this);
         keyguard=getSystemService(KeyguardManager.class);
         power=getSystemService(PowerManager.class);
         session=new ChargeSession(prefs.getBoolean("plugged",false),prefs.getBoolean("full_announced",false));
@@ -313,8 +323,13 @@ public final class ChargeService extends Service {
         playNext();
     }
     private void playNext(){
-        if(speech!=null||speechQueue.isEmpty())return;
+        if(speech!=null||customPlaying||speechQueue.isEmpty())return;
         Integer id=speechQueue.poll();
+        boolean connected=id==R.raw.bismillah;
+        String defaultText=connected?SpeechSettings.DEFAULT_CONNECTED:SpeechSettings.DEFAULT_FULL;
+        String message=speechPrefs.getString(connected?SpeechSettings.CONNECTED:SpeechSettings.FULL,defaultText);
+        if(message.trim().isEmpty()){playNext();return;}
+        if(!defaultText.equals(message)){playCustom(message);return;}
         try{
             AudioAttributes attrs=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
@@ -331,6 +346,79 @@ public final class ChargeService extends Service {
             playNext();
         }
     }
+    private void playCustom(String message){
+        customPlaying=true;
+        final long generation=++customGeneration;
+        try{
+            if(speechWake==null){
+                speechWake=power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"100:custom-speech");
+                speechWake.setReferenceCounted(false);
+            }
+            speechWake.acquire(180000L);
+        }catch(RuntimeException ignored){}
+        speechTimeout=()->failCustom(generation);
+        handler.postDelayed(speechTimeout,10000L);
+        if(ttsReady){speakCustom(message,generation);return;}
+        try{
+            tts=new TextToSpeech(this,status->handler.post(()->{
+                if(!customPlaying||generation!=customGeneration||tts==null)return;
+                if(status!=TextToSpeech.SUCCESS){failCustom(generation);return;}
+                try{
+                    Voice selected=null;
+                    if(tts.getVoices()!=null)for(Voice voice:tts.getVoices()){
+                        if(!"tr".equals(voice.getLocale().getLanguage())||voice.isNetworkConnectionRequired())continue;
+                        if(voice.getFeatures()!=null&&voice.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))continue;
+                        if(selected==null||voice.getQuality()>selected.getQuality())selected=voice;
+                    }
+                    if(selected==null||tts.setVoice(selected)!=TextToSpeech.SUCCESS){failCustom(generation);return;}
+                    tts.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+                    tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){
+                        private void finish(String id,boolean error){
+                            handler.post(()->{
+                                if(!customPlaying||!Long.toString(customGeneration).equals(id))return;
+                                if(error)failCustom(customGeneration);else finishCustom(customGeneration);
+                            });
+                        }
+                        @Override public void onStart(String id){}
+                        @Override public void onDone(String id){finish(id,false);}
+                        @Override public void onError(String id){finish(id,true);}
+                    });
+                    ttsReady=true;speakCustom(message,generation);
+                }catch(RuntimeException e){failCustom(generation);}
+            }));
+        }catch(RuntimeException e){failCustom(generation);}
+    }
+    private void speakCustom(String message,long generation){
+        try{
+            handler.removeCallbacks(speechTimeout);
+            speechTimeout=()->failCustom(generation);
+            handler.postDelayed(speechTimeout,170000L);
+            if(tts.speak(message,TextToSpeech.QUEUE_FLUSH,null,Long.toString(generation))!=TextToSpeech.SUCCESS)
+                failCustom(generation);
+            else android.util.Log.i(TAG,"Playing custom Turkish speech");
+        }catch(RuntimeException e){failCustom(generation);}
+    }
+    private void failCustom(long generation){
+        if(!customPlaying||generation!=customGeneration)return;
+        android.util.Log.w(TAG,"Custom Turkish speech unavailable; install an offline Turkish TTS voice.");
+        shutdownTts();
+        finishCustom(generation);
+    }
+    private void finishCustom(long generation){
+        if(!customPlaying||generation!=customGeneration)return;
+        if(speechTimeout!=null){handler.removeCallbacks(speechTimeout);speechTimeout=null;}
+        customPlaying=false;
+        releaseSpeechWake();
+        playNext();
+    }
+    private void releaseSpeechWake(){
+        if(speechWake!=null&&speechWake.isHeld())try{speechWake.release();}catch(RuntimeException ignored){}
+    }
+    private void shutdownTts(){
+        ttsReady=false;
+        if(tts!=null){try{tts.stop();tts.shutdown();}catch(RuntimeException ignored){}tts=null;}
+    }
     private void finishPlayer(MediaPlayer player){
         if(player!=speech)return;
         speech=null;player.release();playNext();
@@ -338,6 +426,7 @@ public final class ChargeService extends Service {
     @Override public void onDestroy(){
         android.util.Log.i(TAG,"Monitor destroyed");
         handler.removeCallbacksAndMessages(null);closeDisplay();speechQueue.clear();
+        customPlaying=false;shutdownTts();releaseSpeechWake();
         if(speech!=null){speech.release();speech=null;}
         if(registered){unregisterReceiver(receiver);registered=false;}
         if(active==this)active=null;

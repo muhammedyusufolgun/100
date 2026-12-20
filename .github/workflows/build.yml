@@ -56,8 +56,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.7-build-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" 100.apk --target "$GITHUB_SHA" --title "%100 — Android" --notes "Bağımsız izleme süreci, sistem şarj olayları, kilitli ekranda pencere oluşturma sırası hatası düzeltildi, çevrimdışı ses. Test imzalı APK."
+          TAG="v1.8-build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" 100.apk --target "$GITHUB_SHA" --title "%100 — Android" --notes "Gizli şarj seslendirme ayarları, kalıcı özel Türkçe metinler, bağımsız izleme ve kilit ekranı. Test imzalı APK."
   device-smoke:
     needs: build
     runs-on: ubuntu-latest

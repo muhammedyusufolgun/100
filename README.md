@@ -1,4 +1,4 @@
-# %100 – Android pil şarj göstergesi (v1.7)
+# %100 – Android pil şarj göstergesi (v1.8)
 
 - Kurulumdan sonra uygulamayı bir kez açın; üstte gösterme ve arka planda çalışma iznini onaylayın. Android yeni kurulan uygulamanın ilk açılıştan önce kendi kendine çalışmasına izin vermez. Daha sonra ana pencereyi son kullanılan uygulamalardan yukarı kaydırabilirsiniz, hizmet ayrı Android sürecinde çalışmaya devam eder. Kablo olaylarında izin ekranı açılmaz.
 - İzleme servisi ayrı `:monitor` sürecindedir, `stopWithTask=false` ve `START_STICKY` kullanır. Kilit ekranı etkinliği aynı monitor sürecinde ve ayrı, son kullanılanlardan gizli görevde çalışır. Etkinleştirme bilgisi cihaz korumalı yerel depoda saklanır; yeniden başlatma ve güncelleme sonrası geri yüklenir.
@@ -10,6 +10,10 @@
 - Android'in pil, kablo ve kilit olaylarını dinler; sürekli sorgulama, sonsuz animasyon veya sürekli uyanık tutma yoktur. Kısa geçiş için en fazla 4 saniye ve ses oynatıldığı süre boyunca CPU uyanık tutulabilir. Pil yüzdesi değişmiyorsa yeniden çizilmez.
 - Android 8.0 ve üstü; compile/target API 35. Android 14+ özel amaçlı foreground service kullanır. Android arka plan izleme servisini sistem arayüzünde gösterebilir. Zorla durdurma veya üreticinin tüm uygulama süreçlerini sonlandırması izlemeyi kesebilir; yeniden açmak gerekebilir. Samsung cihazda gerekirse Ayarlar > Uygulamalar > %100 > Pil > Kısıtlanmamış ve Pil > Arka plan kullanım sınırları > Asla uykuya alınmayacak uygulamalar listesine ekleyin.
 - Üretici/Android sürümü arka plandan kilit ekranı etkinliği açılmasını veya ekranın aydınlatılmasını kısıtlayabilir. Bu durumda ses bildirimi çalışır; cihaz kilit koruması aşılmaz.
+
+## Gizli seslendirme ayarları (v1.8)
+
+Ana uygulamada çembere beş saniye basılı tutun; çember kırmızıya döner ve altında Muhammed Yusuf OLGUN imzası görünür. Parmağı kaldırıp tekrar iki saniye basılı tutunca iki metin alanı açılır. Tamam ile ikisi birlikte kaydedilir; çember yeşile döner. Boş metin ilgili seslendirmeyi susturur. Varsayılan metinler önceki gömülü WAV seslerini kullanır. Özel metinler Android'in kurulu, çevrimdışı Türkçe TTS sesiyle okunur; Türkçe ses paketini önceden yükleyin. TTS motoru kullanılamazsa özel metin yerine yanlış bir metin okunmaz. Kilit ekranındaki normal dokunup kapatma davranışı değişmez.
 
 ## Derleme
 

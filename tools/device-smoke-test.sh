@@ -32,6 +32,34 @@ grep -E '(topResumedActivity|mResumedActivity).*com.olgun.yuz/.MainActivity' <<<
 adb shell dumpsys activity services "$PKG" | grep ChargeService
 BEFORE=$(adb shell pidof "$PKG:monitor" | tr -d '\r')
 test -n "$BEFORE"
+# Exercise the two independent holds on the launcher, then save the defaults.
+SIZE=$(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+')
+CX=$(("${SIZE%x*}"/2))
+CY=$(("${SIZE#*x}"/2))
+adb shell input swipe "$CX" "$CY" "$CX" "$CY" 5300
+sleep 1
+adb shell uiautomator dump /sdcard/charge-ui.xml >/dev/null
+if adb shell cat /sdcard/charge-ui.xml | grep -q 'Şarj seslendirme ayarları'; then exit 1; fi
+adb shell input swipe "$CX" "$CY" "$CX" "$CY" 2300
+sleep 1
+adb shell uiautomator dump /sdcard/charge-ui.xml >/dev/null
+adb pull /sdcard/charge-ui.xml /tmp/charge-ui.xml >/dev/null
+read -r BX BY < <(python3 - <<'PY'
+import xml.etree.ElementTree as ET
+import re
+root=ET.parse('/tmp/charge-ui.xml')
+assert len([n for n in root.iter('node') if n.get('class')=='android.widget.EditText'])==2
+button=next(n for n in root.iter('node') if n.get('text','').lower()=='tamam')
+x1,y1,x2,y2=map(int,re.findall(r'\d+',button.get('bounds')))
+print((x1+x2)//2,(y1+y2)//2)
+PY
+)
+adb shell input tap "$BX" "$BY"
+sleep 1
+adb shell run-as "$PKG" cat /data/user_de/0/"$PKG"/shared_prefs/speech_settings.xml | grep 'connected_text'
+adb shell run-as "$PKG" cat /data/user_de/0/"$PKG"/shared_prefs/speech_settings.xml | grep 'full_text'
+echo "PASS: separate settings holds and durable text save"
+ACT=$(adb shell dumpsys activity activities)
 adb logcat -d -s ChargeMonitor:I
 adb logcat -c
 # Use Android's actual task-removal operation rather than unreliable

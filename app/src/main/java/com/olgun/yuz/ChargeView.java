@@ -9,6 +9,8 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.view.View;
+import android.view.MotionEvent;
+import android.view.ViewConfiguration;
 
 /** One green circle, centered percentage and a completely black background. */
 public final class ChargeView extends View {
@@ -21,6 +23,44 @@ public final class ChargeView extends View {
     private ValueAnimator sweep;
     private String percentage="%0";
     private boolean initialized;
+    private boolean settingsMode, held;
+    private Runnable openSettings;
+    private final Paint signature=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private float downX, downY;
+    private final Runnable hold=()->{
+        if(!held)return;
+        held=false; // One action per press; a new DOWN is required.
+        if(settingsMode){if(openSettings!=null)openSettings.run();}
+        else setSettingsMode(true);
+    };
+    public void enableSettingsGesture(Runnable action){openSettings=action;}
+    public void setSettingsMode(boolean enabled){
+        settingsMode=enabled;
+        cancelHold();
+        invalidate();
+    }
+    private void cancelHold(){held=false;removeCallbacks(hold);}
+    @Override public boolean onTouchEvent(MotionEvent event){
+        if(openSettings==null)return super.onTouchEvent(event);
+        switch(event.getActionMasked()){
+            case MotionEvent.ACTION_DOWN:
+                cancelHold();
+                downX=event.getX();downY=event.getY();
+                if(radius>0&&Math.hypot(downX-cx,downY-cy)<=radius+ring.getStrokeWidth()/2f){
+                    held=true;postDelayed(hold,settingsMode?2000L:5000L);
+                    return true;
+                }
+                return false;
+            case MotionEvent.ACTION_MOVE:
+                if(Math.hypot(event.getX()-downX,event.getY()-downY)>ViewConfiguration.get(getContext()).getScaledTouchSlop())cancelHold();
+                return true;
+            case MotionEvent.ACTION_POINTER_DOWN:
+            case MotionEvent.ACTION_CANCEL:
+            case MotionEvent.ACTION_UP:
+                cancelHold();return true;
+            default:return true;
+        }
+    }
 
     public ChargeView(Context context){
         super(context);
@@ -31,6 +71,9 @@ public final class ChargeView extends View {
         text.setTypeface(Typeface.create("sans-serif-black",Typeface.BOLD));
         text.setTextAlign(Paint.Align.CENTER);
         text.setColor(0xff64f78b);
+        signature.setColor(0xffbdbdbd);
+        signature.setTextAlign(Paint.Align.CENTER);
+        signature.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
     }
 
     // One brief sweep; no looping timer.
@@ -61,10 +104,10 @@ public final class ChargeView extends View {
         if(sweep!=null){sweep.cancel();sweep=null;}
         drawnLevel=level;
     }
-    @Override protected void onDetachedFromWindow(){stopSweep();super.onDetachedFromWindow();}
+    @Override protected void onDetachedFromWindow(){cancelHold();stopSweep();super.onDetachedFromWindow();}
     @Override protected void onWindowVisibilityChanged(int visibility){
         super.onWindowVisibilityChanged(visibility);
-        if(visibility!=VISIBLE)stopSweep();
+        if(visibility!=VISIBLE){cancelHold();stopSweep();}
     }
     @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){
         RingGeometry geo=RingGeometry.create(w,h);
@@ -82,11 +125,23 @@ public final class ChargeView extends View {
         super.onDraw(c);
         if(radius<=0)return;
         // The progress track and the illuminated arc share one circular outline.
-        ring.setColor(0xff103b20);
+        ring.setColor(settingsMode?0xff491010:0xff103b20);
         c.drawCircle(cx,cy,radius,ring);
-        ring.setColor(0xff64f78b);
+        ring.setColor(settingsMode?0xfff44336:0xff64f78b);
         if(drawnLevel>=100f)c.drawCircle(cx,cy,radius,ring);
         else if(drawnLevel>0f)c.drawArc(circle,-90f,drawnLevel*3.6f,false,ring);
+        text.setColor(settingsMode?0xfff44336:0xff64f78b);
         c.drawText(percentage,cx,baseline,text);
+        if(settingsMode){
+            float bottom=cy+radius+ring.getStrokeWidth()/2;
+            float size=Math.min(14f*getResources().getDisplayMetrics().scaledDensity,(getHeight()-bottom)*.46f);
+            if(size>0){
+                signature.setTextSize(size);
+                String name="Muhammed Yusuf OLGUN";
+                float width=signature.measureText(name);
+                if(width>getWidth()*.93f)signature.setTextSize(size*getWidth()*.93f/width);
+                c.drawText(name,cx,bottom+signature.getTextSize()*1.45f,signature);
+            }
+        }
     }
 }

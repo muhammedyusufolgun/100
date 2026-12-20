@@ -1,5 +1,8 @@
 package com.olgun.yuz;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.text.InputFilter;
+import android.text.InputType;
 import android.content.*;
 import android.net.Uri;
 import android.os.*;
@@ -31,6 +34,7 @@ public final class MainActivity extends Activity {
         FrameLayout root=new FrameLayout(this);
         root.setBackgroundColor(0xff000000);
         preview=new ChargeView(this);
+        preview.enableSettingsGesture(this::showSpeechSettings);
         root.addView(preview,new FrameLayout.LayoutParams(-1,-1));
         permissions=new LinearLayout(this);
         permissions.setOrientation(LinearLayout.VERTICAL);
@@ -67,6 +71,45 @@ public final class MainActivity extends Activity {
     @Override protected void onStop(){
         if(receiverRegistered){unregisterReceiver(battery);receiverRegistered=false;}
         super.onStop(); // Never stop the independent monitor.
+    }
+    private EditText speechField(LinearLayout layout,String label,String value){
+        TextView title=new TextView(this);
+        title.setText(label);layout.addView(title);
+        EditText field=new EditText(this);
+        field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        field.setMinLines(2);field.setMaxLines(4);
+        field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(1000)});
+        field.setText(value);layout.addView(field,new LinearLayout.LayoutParams(-1,-2));
+        return field;
+    }
+    private void showSpeechSettings(){
+        if(isFinishing()||isDestroyed())return;
+        Bundle values;
+        try{values=getContentResolver().call(SpeechSettings.URI,"read",null,null);}
+        catch(RuntimeException e){values=null;}
+        if(values==null){Toast.makeText(this,"Ayarlar okunamadı.",Toast.LENGTH_LONG).show();return;}
+        LinearLayout layout=new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        int pad=(int)(20*getResources().getDisplayMetrics().density);
+        layout.setPadding(pad,pad,pad,0);
+        EditText connected=speechField(layout,"Şarj takıldığında seslendirilecek metin",values.getString(SpeechSettings.CONNECTED,SpeechSettings.DEFAULT_CONNECTED));
+        EditText full=speechField(layout,"Şarj %100 olduğunda seslendirilecek metin",values.getString(SpeechSettings.FULL,SpeechSettings.DEFAULT_FULL));
+        ScrollView scroll=new ScrollView(this);scroll.addView(layout);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Şarj seslendirme ayarları")
+                .setView(scroll).setPositiveButton("Tamam",null).create();
+        dialog.setOnDismissListener(d->preview.setSettingsMode(false));
+        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            Bundle data=new Bundle();
+            data.putString(SpeechSettings.CONNECTED,connected.getText().toString());
+            data.putString(SpeechSettings.FULL,full.getText().toString());
+            try{
+                Bundle result=getContentResolver().call(SpeechSettings.URI,"save",null,data);
+                if(result!=null&&result.getBoolean("saved")){dialog.dismiss();return;}
+            }catch(RuntimeException ignored){}
+            Toast.makeText(this,"Ayarlar kaydedilemedi. Tekrar deneyin.",Toast.LENGTH_LONG).show();
+        });
     }
     private void requestDisplay(){
         try{startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}
