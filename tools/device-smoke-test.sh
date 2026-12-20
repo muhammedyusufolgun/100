@@ -6,6 +6,8 @@ trap 'echo "Failure at line $LINENO"; adb shell dumpsys activity activities | ta
 PKG=com.olgun.yuz
 adb wait-for-device
 [[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == "1" ]] || { echo "Disposable emulator required"; exit 1; }
+adb root # Disposable Google APIs emulator only; do not make the APK debuggable.
+adb wait-for-device
 adb install -r 100.apk
 adb shell appops set "$PKG" SYSTEM_ALERT_WINDOW allow
 adb shell cmd appops set --uid "$PKG" SYSTEM_ALERT_WINDOW allow
@@ -56,8 +58,8 @@ PY
 )
 adb shell input tap "$BX" "$BY"
 sleep 1
-adb shell run-as "$PKG" cat /data/user_de/0/"$PKG"/shared_prefs/speech_settings.xml | grep 'connected_text'
-adb shell run-as "$PKG" cat /data/user_de/0/"$PKG"/shared_prefs/speech_settings.xml | grep 'full_text'
+adb shell cat /data/user_de/0/"$PKG"/shared_prefs/speech_settings.xml | grep 'connected_text'
+adb shell cat /data/user_de/0/"$PKG"/shared_prefs/speech_settings.xml | grep 'full_text'
 echo "PASS: separate settings holds and durable text save"
 ACT=$(adb shell dumpsys activity activities)
 adb logcat -d -s ChargeMonitor:I
