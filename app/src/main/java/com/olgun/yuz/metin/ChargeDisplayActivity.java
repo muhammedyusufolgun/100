@@ -1,4 +1,4 @@
-package com.olgun.yuz;
+package com.olgun.yuz.metin;
 
 import android.app.Activity;
 import android.os.Build;

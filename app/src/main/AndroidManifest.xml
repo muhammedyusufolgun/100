@@ -16,14 +16,14 @@
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
         android:supportsRtl="true">
-        <activity android:name=".MainActivity" android:exported="true">
+        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize|stateAlwaysHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
         <activity android:name=".ChargeDisplayActivity" android:exported="false"
-            android:taskAffinity="com.olgun.yuz.charge_display"
+            android:taskAffinity="com.olgun.yuz.metin.charge_display"
             android:process=":monitor"
             android:directBootAware="true"
             android:launchMode="standard"
@@ -32,7 +32,7 @@
             android:showWhenLocked="true"
             android:turnScreenOn="false"
             android:theme="@style/ChargeScreenTheme"/>
-        <provider android:name=".SpeechSettings" android:authorities="com.olgun.yuz.speech"
+        <provider android:name=".SpeechSettings" android:authorities="com.olgun.yuz.metin.speech"
             android:exported="false" android:process=":monitor" android:directBootAware="true"/>
         <service android:name=".ChargeService" android:exported="false"
             android:process=":monitor" android:directBootAware="true"

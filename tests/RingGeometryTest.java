@@ -1,4 +1,4 @@
-package com.olgun.yuz;
+package com.olgun.yuz.metin;
 public final class RingGeometryTest {
     public static void main(String[] args) {
         int[][] sizes={{320,480},{360,800},{412,915},{1080,2640},{1080,2400},{1440,3088},

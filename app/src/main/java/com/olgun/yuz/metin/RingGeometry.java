@@ -1,4 +1,4 @@
-package com.olgun.yuz;
+package com.olgun.yuz.metin;
 /** Geometry of a single circle. Pure Java so the layout is testable without Android. */
 public final class RingGeometry {
     public final float cx,cy,radius,stroke;

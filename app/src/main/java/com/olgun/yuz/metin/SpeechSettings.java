@@ -1,4 +1,4 @@
-package com.olgun.yuz;
+package com.olgun.yuz.metin;
 import android.content.*;
 import android.database.Cursor;
 import android.net.Uri;
@@ -6,7 +6,7 @@ import android.os.Bundle;
 
 /** Private IPC: settings are read and written in the monitor process. */
 public final class SpeechSettings extends ContentProvider {
-    static final Uri URI=Uri.parse("content://com.olgun.yuz.speech");
+    static final Uri URI=Uri.parse("content://com.olgun.yuz.metin.speech");
     static final String CONNECTED="connected_text",FULL="full_text",COLOR="indicator_color";
     static final String DEFAULT_CONNECTED="Bismillah",DEFAULT_FULL="Elhamdülillah. Şarj yüzde yüz.";
     static SharedPreferences open(Context context){

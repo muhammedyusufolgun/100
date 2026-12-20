@@ -1,4 +1,4 @@
-package com.olgun.yuz;
+package com.olgun.yuz.metin;
 
 import android.app.*;
 import android.content.*;
@@ -15,7 +15,7 @@ import android.speech.tts.UtteranceProgressListener;
 /** Event-driven cable monitor. No network, polling, persistent wake locks or unlocking. */
 public final class ChargeService extends Service {
     static final String PREFS="charge_settings", ENABLED="enabled";
-    static final String ACTION_ENABLE="com.olgun.yuz.ENABLE_MONITOR";
+    static final String ACTION_ENABLE="com.olgun.yuz.metin.ENABLE_MONITOR";
     private static final String TAG="ChargeMonitor";
     private static final String CHANNEL="charge_monitor";
     private static final int NOTICE=100;

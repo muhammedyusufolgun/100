@@ -1,4 +1,4 @@
-package com.olgun.yuz;
+package com.olgun.yuz.metin;
 
 /** The permitted colors are opaque and distinct from the black background. */
 final class IndicatorPalette {

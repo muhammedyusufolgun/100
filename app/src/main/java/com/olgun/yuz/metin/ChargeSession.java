@@ -1,4 +1,4 @@
-package com.olgun.yuz;
+package com.olgun.yuz.metin;
 
 /** Cable edges and lock cycles are deliberately independent. No Android dependency. */
 public final class ChargeSession {

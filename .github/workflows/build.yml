@@ -30,17 +30,20 @@ jobs:
         run: |
           python3 tests/check-lifecycle.py
           mkdir -p /tmp/charge-test
-          javac -d /tmp/charge-test app/src/main/java/com/olgun/yuz/RingGeometry.java tests/RingGeometryTest.java app/src/main/java/com/olgun/yuz/ChargeSession.java tests/ChargeSessionTest.java
-          java -cp /tmp/charge-test com.olgun.yuz.RingGeometryTest
-          java -cp /tmp/charge-test com.olgun.yuz.ChargeSessionTest
-          javac -d /tmp/charge-test app/src/main/java/com/olgun/yuz/IndicatorPalette.java tests/IndicatorPaletteTest.java
-          java -cp /tmp/charge-test com.olgun.yuz.IndicatorPaletteTest
+          javac -d /tmp/charge-test app/src/main/java/com/olgun/yuz/metin/RingGeometry.java tests/RingGeometryTest.java app/src/main/java/com/olgun/yuz/metin/ChargeSession.java tests/ChargeSessionTest.java
+          java -cp /tmp/charge-test com.olgun.yuz.metin.RingGeometryTest
+          java -cp /tmp/charge-test com.olgun.yuz.metin.ChargeSessionTest
+          javac -d /tmp/charge-test app/src/main/java/com/olgun/yuz/metin/IndicatorPalette.java tests/IndicatorPaletteTest.java
+          java -cp /tmp/charge-test com.olgun.yuz.metin.IndicatorPaletteTest
       - name: Build APK with Android SDK tools
         run: bash tools/build-apk.sh
       - name: Verify APK signature and permissions
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "%100-Metin.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "%100-Metin.apk" | head -30
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "%100-Metin.apk" > badging.txt
+          head -30 badging.txt
+          grep -F "package: name='com.olgun.yuz.metin'" badging.txt
+          grep -F "application-label:'%100 Şarj - Metin Girişli'" badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "%100-Metin.apk" | tee permissions.txt
           if grep -q 'android.permission.INTERNET' permissions.txt; then exit 1; fi
           unzip -l "%100-Metin.apk" | grep 'res/raw/bismillah.wav'
@@ -58,8 +61,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v2.0-build-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" "%100-Metin.apk" --target "$GITHUB_SHA" --title "%100 Şarj - Metin Girişli" --notes "20 renkli gösterge paleti, varsayılan bayrak kırmızısı ve kalıcı renk/metin kaydı. Test imzalı APK."
+          TAG="v2.1-build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" "%100-Metin.apk" --target "$GITHUB_SHA" --title "%100 Şarj - Metin Girişli" --notes "Klavye açıkken kaydırılabilir metin alanları ve ayrı Android paket kimliği. Test imzalı APK."
   device-smoke:
     needs: build
     runs-on: ubuntu-latest
@@ -69,6 +72,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: 100-APK
+      - name: Download original %100 APK for coexistence test
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v1.7-build-12 --pattern 100.apk --dir /tmp/legacy-charge
       - name: Enable KVM on hosted runner
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

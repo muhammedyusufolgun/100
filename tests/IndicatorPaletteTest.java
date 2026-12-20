@@ -1,4 +1,4 @@
-package com.olgun.yuz;
+package com.olgun.yuz.metin;
 import java.util.HashSet;
 public final class IndicatorPaletteTest {
     public static void main(String[] args){

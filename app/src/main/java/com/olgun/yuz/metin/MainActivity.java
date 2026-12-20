@@ -1,6 +1,8 @@
-package com.olgun.yuz;
+package com.olgun.yuz.metin;
 import android.app.Activity;
 import android.graphics.Typeface;
+import android.graphics.Rect;
+import android.graphics.Insets;
 import android.graphics.drawable.GradientDrawable;
 import android.text.InputFilter;
 import android.text.InputType;
@@ -21,6 +23,7 @@ public final class MainActivity extends Activity {
     private ScrollView settingsPanel;
     private LinearLayout settingsContent;
     private EditText connectedField, fullField;
+    private int keyboardInset=-1;
     private int savedColor=IndicatorPalette.DEFAULT, selectedColor=IndicatorPalette.DEFAULT;
     private final TextView[] colorTiles=new TextView[IndicatorPalette.COLORS.length];
     private Button overlay,batteryOpt;
@@ -38,6 +41,8 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         setup=getSharedPreferences("setup_settings",MODE_PRIVATE);
         getWindow().setBackgroundDrawableResource(android.R.color.black);
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+        if(Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
         root=new FrameLayout(this);
         root.setBackgroundColor(0xff000000);
         preview=new ChargeView(this);
@@ -53,8 +58,28 @@ public final class MainActivity extends Activity {
         batteryOpt=new Button(this);batteryOpt.setText("Arka planda çalışmaya izin ver");
         batteryOpt.setOnClickListener(v->requestBattery());permissions.addView(batteryOpt);
         root.setOnApplyWindowInsetsListener((v,insets)->{
-            permissions.setPadding(pad,pad,pad,pad+insets.getSystemWindowInsetBottom());
-            if(settingsPanel!=null)settingsPanel.setPadding(0,insets.getSystemWindowInsetTop(),0,insets.getSystemWindowInsetBottom());
+            if(Build.VERSION.SDK_INT>=30){
+                Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+                Insets ime=insets.getInsets(WindowInsets.Type.ime());
+                permissions.setPadding(pad,pad,pad,pad+bars.bottom);
+                if(settingsPanel!=null){
+                    FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)settingsPanel.getLayoutParams();
+                    // The actual scroll viewport ends ABOVE the keyboard. Padding
+                    // the scroll contents alone leaves the lower field obscured.
+                    int bottom=Math.max(bars.bottom,ime.bottom);
+                    if(lp.leftMargin!=bars.left||lp.topMargin!=bars.top||lp.rightMargin!=bars.right||lp.bottomMargin!=bottom){
+                        lp.setMargins(bars.left,bars.top,bars.right,bottom);
+                        settingsPanel.setLayoutParams(lp);
+                    }
+                    if(keyboardInset!=ime.bottom){
+                        keyboardInset=ime.bottom;
+                        if(ime.bottom>0)revealFocusedFieldAfterLayout();
+                    }
+                }
+            }else{
+                // On older Android, the decor itself is resized by adjustResize.
+                permissions.setPadding(pad,pad,pad,pad+insets.getSystemWindowInsetBottom());
+            }
             return insets;
         });
         setContentView(root);refresh();
@@ -82,6 +107,20 @@ public final class MainActivity extends Activity {
         if(receiverRegistered){unregisterReceiver(battery);receiverRegistered=false;}
         super.onStop(); // Never stop the independent monitor.
     }
+    private void revealFocusedFieldAfterLayout(){
+        final ScrollView panel=settingsPanel;
+        if(panel==null)return;
+        panel.post(()->{
+            if(panel!=settingsPanel)return;
+            View focused=panel.findFocus();
+            if(focused instanceof EditText){
+                Rect caret=new Rect();
+                focused.getFocusedRect(caret);
+                caret.top=Math.max(0,caret.top-dp(8));caret.bottom+=dp(12);
+                focused.requestRectangleOnScreen(caret,false);
+            }
+        });
+    }
     private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private EditText speechField(LinearLayout layout,String label,String value){
         LinearLayout frame=new LinearLayout(this);
@@ -106,6 +145,26 @@ public final class MainActivity extends Activity {
         field.setHorizontallyScrolling(false);field.setVerticalScrollBarEnabled(true);
         field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(1000)});
         field.setText(value);
+        // Let a drag cross the text editor into the outer page when the
+        // editor has no additional text to scroll. Long text remains editable.
+        field.setOnTouchListener(new View.OnTouchListener(){
+            private float lastY;
+            @Override public boolean onTouch(View view,MotionEvent event){
+                if(event.getActionMasked()==MotionEvent.ACTION_DOWN){
+                    lastY=event.getY();
+                    view.getParent().requestDisallowInterceptTouchEvent(false);
+                }else if(event.getActionMasked()==MotionEvent.ACTION_MOVE){
+                    float y=event.getY();
+                    int direction=y<lastY?1:-1;
+                    view.getParent().requestDisallowInterceptTouchEvent(view.canScrollVertically(direction));
+                    lastY=y;
+                }else if(event.getActionMasked()==MotionEvent.ACTION_UP||event.getActionMasked()==MotionEvent.ACTION_CANCEL){
+                    view.getParent().requestDisallowInterceptTouchEvent(false);
+                }
+                return false;
+            }
+        });
+        field.setOnFocusChangeListener((view,focused)->{if(focused)revealFocusedFieldAfterLayout();});
         frame.addView(field,new LinearLayout.LayoutParams(-1,-2));
         return field;
     }
@@ -119,6 +178,10 @@ public final class MainActivity extends Activity {
         selectedColor=savedColor;preview.setIndicatorColor(savedColor);
         settingsPanel=new ScrollView(this);
         settingsPanel.setFillViewport(true);
+        settingsPanel.setVerticalScrollBarEnabled(true);
+        settingsPanel.setScrollbarFadingEnabled(false);
+        settingsPanel.addOnLayoutChangeListener((view,l,t,r,b,ol,ot,orr,ob)->{if(b-t<ob-ot)revealFocusedFieldAfterLayout();});
+        keyboardInset=-1;
         settingsPanel.setBackgroundColor(0xff000000);
         settingsContent=new LinearLayout(this);
         settingsContent.setOrientation(LinearLayout.VERTICAL);
@@ -137,7 +200,6 @@ public final class MainActivity extends Activity {
         root.addView(settingsPanel,new FrameLayout.LayoutParams(-1,-1));
         root.requestApplyInsets();
         settingsContent.requestFocus();
-        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
     }
     private void restoreSavedColor(){
         try{
@@ -201,7 +263,7 @@ public final class MainActivity extends Activity {
                 .hideSoftInputFromWindow(settingsContent.getWindowToken(),0);
         settingsContent.removeView(preview);
         root.removeView(settingsPanel);
-        settingsPanel=null;settingsContent=null;connectedField=null;fullField=null;
+        settingsPanel=null;settingsContent=null;connectedField=null;fullField=null;keyboardInset=-1;
         java.util.Arrays.fill(colorTiles,null);
         preview.setIndicatorColor(savedColor);
         preview.setSettingsMode(false);

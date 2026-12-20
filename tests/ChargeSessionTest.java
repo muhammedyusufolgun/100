@@ -1,4 +1,4 @@
-package com.olgun.yuz;
+package com.olgun.yuz.metin;
 public final class ChargeSessionTest {
     private static void check(boolean condition,String label){
         if(!condition)throw new AssertionError(label);
