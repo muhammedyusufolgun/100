@@ -141,7 +141,7 @@ public final class ChargeService extends Service {
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),
                 PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         return new Notification.Builder(this,CHANNEL)
-                .setSmallIcon(R.drawable.ic_status).setContentTitle("%100")
+                .setSmallIcon(R.drawable.ic_status).setContentTitle(getText(R.string.app_name))
                 .setContentText("Otomatik şarj bildirimi").setContentIntent(open)
                 .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
                 .setVisibility(Notification.VISIBILITY_SECRET).setCategory(Notification.CATEGORY_SERVICE).build();

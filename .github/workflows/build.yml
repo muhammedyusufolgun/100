@@ -37,27 +37,27 @@ jobs:
         run: bash tools/build-apk.sh
       - name: Verify APK signature and permissions
         run: |
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose 100.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging 100.apk | head -30
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions 100.apk | tee permissions.txt
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "%100-Metin.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "%100-Metin.apk" | head -30
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "%100-Metin.apk" | tee permissions.txt
           if grep -q 'android.permission.INTERNET' permissions.txt; then exit 1; fi
-          unzip -l 100.apk | grep 'res/raw/bismillah.wav'
-          unzip -l 100.apk | grep 'res/raw/full_charge.wav'
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree 100.apk AndroidManifest.xml > compiled-manifest.txt
+          unzip -l "%100-Metin.apk" | grep 'res/raw/bismillah.wav'
+          unzip -l "%100-Metin.apk" | grep 'res/raw/full_charge.wav'
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "%100-Metin.apk" AndroidManifest.xml > compiled-manifest.txt
           grep -q 'stopWithTask' compiled-manifest.txt
           grep -q ':monitor' compiled-manifest.txt
-          sha256sum 100.apk
+          sha256sum "%100-Metin.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: 100-APK
-          path: 100.apk
+          path: "%100-Metin.apk"
       - name: Publish downloadable APK
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.8-build-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" 100.apk --target "$GITHUB_SHA" --title "%100 — Android" --notes "Gizli şarj seslendirme ayarları, kalıcı özel Türkçe metinler, bağımsız izleme ve kilit ekranı. Test imzalı APK."
+          TAG="v1.9-build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" "%100-Metin.apk" --target "$GITHUB_SHA" --title "%100 Şarj - Metin Girişli" --notes "Bayrak kırmızısı gösterge ve ikon, tek beş saniye basış, imzalı iki metin alanı, kalıcı kayıt. Test imzalı APK."
   device-smoke:
     needs: build
     runs-on: ubuntu-latest

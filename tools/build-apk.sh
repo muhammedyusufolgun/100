@@ -15,7 +15,7 @@ sed 's/<manifest xmlns:android=/<manifest package="com.olgun.yuz" xmlns:android=
 "$BT/aapt2" compile --dir app/src/main/res -o "$BUILD/resources.zip"
 "$BT/aapt2" link -I "$ANDROID_JAR" --manifest "$BUILD/AndroidManifest.xml" \
   --java "$BUILD/gen" --min-sdk-version 26 --target-sdk-version 35 \
-  --version-code 9 --version-name 1.8 -o "$BUILD/resources.apk" "$BUILD/resources.zip"
+  --version-code 10 --version-name 1.9 -o "$BUILD/resources.apk" "$BUILD/resources.zip"
 find app/src/main/java "$BUILD/gen" -name '*.java' > "$BUILD/sources.txt"
 javac --release 8 -encoding UTF-8 -classpath "$ANDROID_JAR" -d "$BUILD/classes" @"$BUILD/sources.txt"
 jar cf "$BUILD/classes.jar" -C "$BUILD/classes" .
@@ -28,4 +28,4 @@ keytool -genkeypair -keystore "$BUILD/debug.keystore" -storepass android \
   -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 \
   -validity 10000 -dname 'CN=Android Debug,O=Android,C=US' -noprompt
 "$BT/apksigner" sign --ks "$BUILD/debug.keystore" --ks-key-alias androiddebugkey \
-  --ks-pass pass:android --key-pass pass:android --out 100.apk "$BUILD/aligned.apk"
+  --ks-pass pass:android --key-pass pass:android --out "%100-Metin.apk" "$BUILD/aligned.apk"

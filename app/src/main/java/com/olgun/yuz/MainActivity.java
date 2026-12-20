@@ -1,6 +1,7 @@
 package com.olgun.yuz;
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.content.*;
@@ -16,6 +17,10 @@ public final class MainActivity extends Activity {
     private SharedPreferences setup;
     private ChargeView preview;
     private LinearLayout permissions;
+    private FrameLayout root;
+    private ScrollView settingsPanel;
+    private LinearLayout settingsContent;
+    private EditText connectedField, fullField;
     private Button overlay,batteryOpt;
     private boolean receiverRegistered;
     private final BroadcastReceiver battery=new BroadcastReceiver(){
@@ -31,7 +36,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         setup=getSharedPreferences("setup_settings",MODE_PRIVATE);
         getWindow().setBackgroundDrawableResource(android.R.color.black);
-        FrameLayout root=new FrameLayout(this);
+        root=new FrameLayout(this);
         root.setBackgroundColor(0xff000000);
         preview=new ChargeView(this);
         preview.enableSettingsGesture(this::showSpeechSettings);
@@ -46,7 +51,9 @@ public final class MainActivity extends Activity {
         batteryOpt=new Button(this);batteryOpt.setText("Arka planda çalışmaya izin ver");
         batteryOpt.setOnClickListener(v->requestBattery());permissions.addView(batteryOpt);
         root.setOnApplyWindowInsetsListener((v,insets)->{
-            permissions.setPadding(pad,pad,pad,pad+insets.getSystemWindowInsetBottom());return insets;
+            permissions.setPadding(pad,pad,pad,pad+insets.getSystemWindowInsetBottom());
+            if(settingsPanel!=null)settingsPanel.setPadding(0,insets.getSystemWindowInsetTop(),0,insets.getSystemWindowInsetBottom());
+            return insets;
         });
         setContentView(root);refresh();
     }
@@ -72,44 +79,84 @@ public final class MainActivity extends Activity {
         if(receiverRegistered){unregisterReceiver(battery);receiverRegistered=false;}
         super.onStop(); // Never stop the independent monitor.
     }
+    private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private EditText speechField(LinearLayout layout,String label,String value){
+        LinearLayout frame=new LinearLayout(this);
+        frame.setOrientation(LinearLayout.VERTICAL);
+        frame.setPadding(dp(12),dp(10),dp(12),dp(8));
+        GradientDrawable border=new GradientDrawable();
+        border.setColor(0xff090909);border.setStroke(dp(1),0xff777777);border.setCornerRadius(dp(5));
+        frame.setBackground(border);
+        LinearLayout.LayoutParams frameParams=new LinearLayout.LayoutParams(-1,-2);
+        frameParams.bottomMargin=dp(10);
+        layout.addView(frame,frameParams);
         TextView title=new TextView(this);
-        title.setText(label);layout.addView(title);
+        title.setText(label);title.setTextColor(0xffeeeeee);
+        title.setTextSize(16);title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        frame.addView(title);
         EditText field=new EditText(this);
         field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        field.setMinLines(2);field.setMaxLines(4);
+        field.setTypeface(Typeface.DEFAULT,Typeface.NORMAL);
+        field.setTextSize(16);field.setTextColor(0xffeeeeee);
+        field.setGravity(Gravity.TOP|Gravity.START);
+        field.setLines(4);field.setMaxLines(4);
+        field.setHorizontallyScrolling(false);field.setVerticalScrollBarEnabled(true);
         field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(1000)});
-        field.setText(value);layout.addView(field,new LinearLayout.LayoutParams(-1,-2));
+        field.setText(value);
+        frame.addView(field,new LinearLayout.LayoutParams(-1,-2));
         return field;
     }
     private void showSpeechSettings(){
-        if(isFinishing()||isDestroyed())return;
+        if(isFinishing()||isDestroyed()||settingsPanel!=null){return;}
         Bundle values;
         try{values=getContentResolver().call(SpeechSettings.URI,"read",null,null);}
         catch(RuntimeException e){values=null;}
-        if(values==null){Toast.makeText(this,"Ayarlar okunamadı.",Toast.LENGTH_LONG).show();return;}
-        LinearLayout layout=new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        int pad=(int)(20*getResources().getDisplayMetrics().density);
-        layout.setPadding(pad,pad,pad,0);
-        EditText connected=speechField(layout,"Şarj takıldığında seslendirilecek metin",values.getString(SpeechSettings.CONNECTED,SpeechSettings.DEFAULT_CONNECTED));
-        EditText full=speechField(layout,"Şarj %100 olduğunda seslendirilecek metin",values.getString(SpeechSettings.FULL,SpeechSettings.DEFAULT_FULL));
-        ScrollView scroll=new ScrollView(this);scroll.addView(layout);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Şarj seslendirme ayarları")
-                .setView(scroll).setPositiveButton("Tamam",null).create();
-        dialog.setOnDismissListener(d->preview.setSettingsMode(false));
-        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
-        dialog.show();
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-            Bundle data=new Bundle();
-            data.putString(SpeechSettings.CONNECTED,connected.getText().toString());
-            data.putString(SpeechSettings.FULL,full.getText().toString());
-            try{
-                Bundle result=getContentResolver().call(SpeechSettings.URI,"save",null,data);
-                if(result!=null&&result.getBoolean("saved")){dialog.dismiss();return;}
-            }catch(RuntimeException ignored){}
-            Toast.makeText(this,"Ayarlar kaydedilemedi. Tekrar deneyin.",Toast.LENGTH_LONG).show();
-        });
+        if(values==null){preview.setSettingsMode(false);Toast.makeText(this,"Ayarlar okunamadı.",Toast.LENGTH_LONG).show();return;}
+        settingsPanel=new ScrollView(this);
+        settingsPanel.setFillViewport(true);
+        settingsPanel.setBackgroundColor(0xff000000);
+        settingsContent=new LinearLayout(this);
+        settingsContent.setOrientation(LinearLayout.VERTICAL);
+        settingsContent.setPadding(dp(16),dp(12),dp(16),dp(16));
+        settingsContent.setFocusableInTouchMode(true);
+        root.removeView(preview);
+        permissions.setVisibility(View.GONE);
+        settingsContent.addView(preview,new LinearLayout.LayoutParams(-1,dp(230)));
+        connectedField=speechField(settingsContent,"Şarja Takılınca:",values.getString(SpeechSettings.CONNECTED,SpeechSettings.DEFAULT_CONNECTED));
+        fullField=speechField(settingsContent,"Şarja %100 Dolduğunda:",values.getString(SpeechSettings.FULL,SpeechSettings.DEFAULT_FULL));
+        Button save=new Button(this);save.setText("Kaydet");
+        save.setOnClickListener(v->saveSpeechSettings());
+        settingsContent.addView(save,new LinearLayout.LayoutParams(-1,-2));
+        settingsPanel.addView(settingsContent,new ScrollView.LayoutParams(-1,-2));
+        root.addView(settingsPanel,new FrameLayout.LayoutParams(-1,-1));
+        root.requestApplyInsets();
+        settingsContent.requestFocus();
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+    }
+    private void saveSpeechSettings(){
+        Bundle data=new Bundle();
+        data.putString(SpeechSettings.CONNECTED,connectedField.getText().toString());
+        data.putString(SpeechSettings.FULL,fullField.getText().toString());
+        try{
+            Bundle result=getContentResolver().call(SpeechSettings.URI,"save",null,data);
+            if(result!=null&&result.getBoolean("saved")){closeSpeechSettings();return;}
+        }catch(RuntimeException ignored){}
+        Toast.makeText(this,"Ayarlar kaydedilemedi. Tekrar deneyin.",Toast.LENGTH_LONG).show();
+    }
+    private void closeSpeechSettings(){
+        if(settingsPanel==null)return;
+        ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE))
+                .hideSoftInputFromWindow(settingsContent.getWindowToken(),0);
+        settingsContent.removeView(preview);
+        root.removeView(settingsPanel);
+        settingsPanel=null;settingsContent=null;connectedField=null;fullField=null;
+        preview.setSettingsMode(false);
+        root.addView(preview,0,new FrameLayout.LayoutParams(-1,-1));
+        refresh();
+    }
+    @Override public void onBackPressed(){
+        if(settingsPanel!=null)closeSpeechSettings();
+        else super.onBackPressed();
     }
     private void requestDisplay(){
         try{startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}
@@ -128,6 +175,6 @@ public final class MainActivity extends Activity {
     private void refresh(){
         overlay.setVisibility(Settings.canDrawOverlays(this)?View.GONE:View.VISIBLE);
         batteryOpt.setVisibility(unrestricted()?View.GONE:View.VISIBLE);
-        permissions.setVisibility(overlay.getVisibility()==View.GONE&&batteryOpt.getVisibility()==View.GONE?View.GONE:View.VISIBLE);
+        permissions.setVisibility(settingsPanel!=null||(overlay.getVisibility()==View.GONE&&batteryOpt.getVisibility()==View.GONE)?View.GONE:View.VISIBLE);
     }
 }
